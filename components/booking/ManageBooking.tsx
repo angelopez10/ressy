@@ -1,10 +1,10 @@
 'use client';
 
+import type { Locale } from '@/lib/i18n/routing';
 import { useState, useTransition } from 'react';
-import { CalendarClock, CheckCircle2, Clock, Scissors, User, XCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { cancelBooking, rescheduleBooking } from '@/lib/booking/actions';
-import { formatLongDate, formatSlotTime } from '@/lib/booking/format';
+import { formatLongDate, formatSlotTime, timezoneLabel } from '@/lib/booking/format';
 import type {
   BookingBusinessDTO,
   BookingServiceDTO,
@@ -14,12 +14,14 @@ import type {
 } from '@/lib/booking/types';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { Textarea } from '@/components/ui/Textarea';
 import { DateTimeStep } from './DateTimeStep';
+import { MiniAgenda } from './MiniAgenda';
 
 interface Props {
   view: PublicBookingView;
   token: string;
-  locale: 'es' | 'en';
+  locale: Locale;
 }
 
 type Mode = 'view' | 'reschedule' | 'confirmCancel' | 'cancelled' | 'rescheduled';
@@ -90,97 +92,117 @@ export function ManageBooking({ view, token, locale }: Props) {
     });
   }
 
+  const when = (date: Date) =>
+    `${formatLongDate(date, tz, locale)}, ${formatSlotTime(date, tz, locale)}`;
+
+  // Todo lo que no es "el horario ya no está" (eso lo muestra el propio picker).
+  const failure =
+    error === 'outside_window'
+      ? t('outsideWindow', { hours: view.cancellationWindowHours ?? 24 })
+      : error && error !== 'slot_taken' && error !== 'slot_unavailable'
+        ? errT('generic')
+        : null;
+  const failureNotice = failure && (
+    <p role="alert" className="bg-warning-soft text-warning rounded-input mt-5 px-4 py-3">
+      {failure}
+    </p>
+  );
+
+  const agenda = (date: Date) => (
+    <MiniAgenda
+      start={date}
+      durationMin={view.serviceDurationMin}
+      timezone={tz}
+      locale={locale}
+      title={view.serviceName}
+      detail={view.staffName}
+      className="mt-8"
+    />
+  );
+
   // Resultado terminal: cancelada o reagendada con éxito.
   if (mode === 'cancelled') {
     return (
-      <Result
-        tone="cancelled"
-        title={t('cancelledOk')}
-        detail={`${view.serviceName} · ${formatLongDate(start, tz, locale)}`}
-      />
+      <Shell title={t('cancelledOk')}>
+        <p className="text-ink-secondary mt-3 text-lg">
+          {view.serviceName}, {when(start)}
+        </p>
+      </Shell>
     );
   }
   if (mode === 'rescheduled' && movedTo) {
     return (
-      <Result
-        tone="ok"
-        title={t('rescheduledOk')}
-        detail={`${view.serviceName} · ${formatLongDate(new Date(movedTo.startsAtIso), tz, locale)} · ${formatSlotTime(new Date(movedTo.startsAtIso), tz, locale)}`}
-      />
+      <Shell title={t('rescheduledOk')}>
+        <p className="text-ink mt-3 text-lg font-medium first-letter:uppercase">
+          {when(new Date(movedTo.startsAtIso))}
+        </p>
+        <p className="text-ink-secondary">
+          {view.serviceName}, {view.staffName}
+        </p>
+        {agenda(new Date(movedTo.startsAtIso))}
+      </Shell>
     );
   }
 
   if (mode === 'reschedule') {
     return (
-      <div>
-        <div className="px-5 pt-4">
-          <h1 className="text-ink text-h3">{t('rescheduleTitle')}</h1>
-        </div>
+      <Shell title={t('rescheduleTitle')} wide>
+        <p className="text-ink-secondary mt-3 mb-7">{t('currentTime', { when: when(start) })}</p>
         <DateTimeStep
           business={business}
-          policies={{
-            depositType: 'none',
-            depositPercent: null,
-            depositAmount: null,
-            cancellationWindowHours: view.cancellationWindowHours ?? 24,
-            minLeadTimeMin: 0,
-            maxAdvanceDays: 365,
-          }}
           service={service}
+          locationId={null}
           staffMemberId={view.staffMemberId}
           locale={locale}
           conflict={error === 'slot_taken' || error === 'slot_unavailable' ? error : null}
+          confirmLabel={t('saveReschedule')}
+          submitting={isPending}
           onPick={onReschedule}
         />
-      </div>
+        {failureNotice}
+        <Button
+          variant="ghost"
+          className="mt-6 -ml-5"
+          disabled={isPending}
+          onClick={() => {
+            setError(null);
+            setMode('view');
+          }}
+        >
+          {t('keepTime')}
+        </Button>
+      </Shell>
     );
   }
 
   return (
-    <div className="flex flex-col px-5 pt-5 pb-10">
-      <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-ink text-h3">{t('title')}</h1>
+    <Shell title={t('title')}>
+      <div className="mt-6 flex items-start justify-between gap-4">
+        <div>
+          <p className="text-ink text-xl leading-snug font-semibold tracking-tight first-letter:uppercase">
+            {when(start)}
+          </p>
+          <p className="text-ink-secondary text-sm">{timezoneLabel(tz, start)}</p>
+        </div>
         <Badge tone={canManage ? 'success' : 'neutral'}>{t(`status.${view.status}`)}</Badge>
       </div>
+      <p className="text-ink mt-3">
+        {view.serviceName}, {view.staffName}
+      </p>
+      <p className="text-ink-secondary text-sm">{view.businessName}</p>
 
-      <div className="border-border rounded-card border p-4">
-        <p className="text-ink font-bold">{view.businessName}</p>
-        <div className="mt-3 flex flex-col gap-3">
-          <Row icon={<Scissors className="size-4" />}>
-            {view.serviceName} · {view.serviceDurationMin} min
-          </Row>
-          <Row icon={<User className="size-4" />}>{view.staffName}</Row>
-          <Row icon={<Clock className="size-4" />}>
-            {formatLongDate(start, tz, locale)} · {formatSlotTime(start, tz, locale)}
-          </Row>
-        </div>
-      </div>
+      {canManage && agenda(start)}
 
       {mode === 'confirmCancel' ? (
-        <div className="mt-5">
-          <p className="text-ink font-semibold">{t('confirmCancelTitle')}</p>
-          <p className="text-ink-secondary text-small mt-1">{t('confirmCancelBody')}</p>
-          <textarea
-            rows={2}
-            value={reason}
-            placeholder={t('cancelReason')}
-            onChange={(e) => setReason(e.target.value)}
-            className="rounded-input border-border bg-surface text-ink focus:border-accent focus:ring-accent/20 mt-3 w-full resize-none border px-4 py-3 text-base outline-none focus:ring-2"
-          />
-          {error === 'outside_window' && (
-            <p
-              role="alert"
-              className="bg-warning-soft text-warning rounded-input text-small mt-3 px-4 py-3"
-            >
-              {t('outsideWindow', { hours: view.cancellationWindowHours ?? 24 })}
-            </p>
-          )}
-          {error && error !== 'outside_window' && (
-            <p role="alert" className="text-warning text-small mt-3">
-              {errT('generic')}
-            </p>
-          )}
-          <div className="mt-4 flex gap-2.5">
+        <div className="animate-step-in mt-8">
+          <h2 className="text-h3 text-ink">{t('confirmCancelTitle')}</h2>
+          <p className="text-ink-secondary mt-1">{t('confirmCancelBody')}</p>
+          <label className="mt-4 block">
+            <span className="text-ink mb-1.5 block text-sm font-medium">{t('cancelReason')}</span>
+            <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
+          </label>
+          {failureNotice}
+          <div className="mt-5 flex gap-2.5">
             <Button variant="secondary" className="flex-1" onClick={() => setMode('view')}>
               {t('keep')}
             </Button>
@@ -191,9 +213,13 @@ export function ManageBooking({ view, token, locale }: Props) {
         </div>
       ) : (
         canManage && (
-          <div className="mt-5 flex flex-col gap-2.5">
-            <Button onClick={() => setMode('reschedule')}>
-              <CalendarClock className="size-4" aria-hidden="true" />
+          <div className="mt-7 flex flex-wrap gap-2.5">
+            <Button
+              onClick={() => {
+                setError(null);
+                setMode('reschedule');
+              }}
+            >
               {t('reschedule')}
             </Button>
             <Button
@@ -209,47 +235,25 @@ export function ManageBooking({ view, token, locale }: Props) {
           </div>
         )
       )}
-    </div>
+    </Shell>
   );
 }
 
-function Row({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <div className="text-ink text-small flex items-center gap-3">
-      <span className="text-ink-secondary flex size-7 shrink-0 items-center justify-center">
-        {icon}
-      </span>
-      <span>{children}</span>
-    </div>
-  );
-}
-
-function Result({
-  tone,
+function Shell({
   title,
-  detail,
+  wide = false,
+  children,
 }: {
-  tone: 'ok' | 'cancelled';
   title: string;
-  detail: string;
+  wide?: boolean;
+  children: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center gap-4 px-6 py-20 text-center">
-      <span
-        className={
-          tone === 'ok'
-            ? 'bg-success-soft text-success flex size-16 items-center justify-center rounded-full'
-            : 'bg-surface-alt text-ink-secondary flex size-16 items-center justify-center rounded-full'
-        }
-      >
-        {tone === 'ok' ? (
-          <CheckCircle2 className="size-8" aria-hidden="true" />
-        ) : (
-          <XCircle className="size-8" aria-hidden="true" />
-        )}
-      </span>
-      <h1 className="text-ink text-h3">{title}</h1>
-      <p className="text-ink-secondary text-small">{detail}</p>
+    <div
+      className={`mx-auto w-full px-5 py-10 sm:px-6 lg:py-14 ${wide ? 'max-w-[800px]' : 'max-w-[560px]'}`}
+    >
+      <h1 className="text-h2 text-ink text-balance">{title}</h1>
+      {children}
     </div>
   );
 }

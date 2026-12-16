@@ -11,11 +11,9 @@ import { PauseCircle } from 'lucide-react';
 export async function SuspendedAccount({
   reason,
   businessName,
-  locale,
 }: {
   reason: string | null;
   businessName: string;
-  locale: string;
 }) {
   const t = await getTranslations('dashboard.suspended');
 
@@ -44,8 +42,11 @@ export async function SuspendedAccount({
         </p>
 
         <form action="/api/auth/signout" method="post" className="mt-6">
-          <button type="submit" className="text-small text-ink-secondary hover:text-ink font-semibold">
-            {locale === 'en' ? 'Sign out' : 'Cerrar sesión'}
+          <button
+            type="submit"
+            className="text-small text-ink-secondary hover:text-ink font-semibold"
+          >
+            {t('signOut')}
           </button>
         </form>
       </div>

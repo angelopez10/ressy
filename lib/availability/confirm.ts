@@ -29,8 +29,6 @@ export interface ConfirmBookingInput {
   staffMemberId: string | null;
   /** UTC — inicio del cuerpo del servicio. `endsAt` se deriva de la duración. */
   startsAt: Date;
-  /** Idioma del cliente final, para sus recordatorios (CLAUDE.md §6). */
-  locale: 'es' | 'en';
   note?: string;
 }
 

@@ -1,12 +1,13 @@
 'use client';
 
+import type { Locale } from '@/lib/i18n/routing';
+import { useEffect, useState } from 'react';
 import { DateTime } from 'luxon';
 import { useTranslations } from 'next-intl';
 import {
   CATEGORIES,
   COUNTRIES,
   CURRENCIES,
-  TIMEZONES,
   countryByCode,
   type CategoryKey,
 } from '@/lib/onboarding/countries';
@@ -29,13 +30,24 @@ function tzLabel(tz: string): string {
   return `${city} · ${gmt}`;
 }
 
-/** Etiqueta de moneda: "CLP · $" (símbolo vía Intl). */
-function currencyLabel(code: string, locale: string): string {
-  const parts = new Intl.NumberFormat(locale, { style: 'currency', currency: code }).formatToParts(
-    0,
-  );
-  const symbol = parts.find((p) => p.type === 'currency')?.value ?? code;
-  return symbol === code ? code : `${code} · ${symbol}`;
+interface Option {
+  value: string;
+  label: string;
+}
+
+/** Países por nombre y monedas como "EUR · euro", en el idioma de la UI. */
+function localizedOptions(locale: string): { countries: Option[]; currencies: Option[] } {
+  const regions = new Intl.DisplayNames([locale], { type: 'region' });
+  const currencies = new Intl.DisplayNames([locale], { type: 'currency' });
+  return {
+    countries: COUNTRIES.map(({ code }) => ({ value: code, label: regions.of(code) ?? code })).sort(
+      (a, b) => a.label.localeCompare(b.label, locale),
+    ),
+    currencies: CURRENCIES.map((code) => ({
+      value: code,
+      label: `${code} · ${currencies.of(code)}`,
+    })),
+  };
 }
 
 export function Step1Business({
@@ -46,19 +58,27 @@ export function Step1Business({
 }: {
   value: BasicsState;
   onChange: (v: BasicsState) => void;
-  locale: 'es' | 'en';
+  locale: Locale;
   error: string | null;
 }) {
   const t = useTranslations('onboarding.step1');
   const tc = useTranslations('onboarding.categories');
   const set = (patch: Partial<BasicsState>) => onChange({ ...value, ...patch });
 
+  // Los nombres dependen del ICU de cada entorno: armarlos solo en el navegador evita
+  // que servidor y cliente no coincidan. Mientras, se muestra el código elegido.
+  const [options, setOptions] = useState<ReturnType<typeof localizedOptions> | null>(null);
+  useEffect(() => setOptions(localizedOptions(locale)), [locale]);
+  const countries = options?.countries ?? [{ value: value.country, label: value.country }];
+  const currencies = options?.currencies ?? [{ value: value.currency, label: value.currency }];
+  const timezones = countryByCode(value.country)?.timezones ?? [];
+
   // Al cambiar de país, deriva tz + moneda por defecto (ambos siguen ajustables).
   function onCountry(code: string) {
     const c = countryByCode(code);
     set({
       country: code,
-      timezone: c?.timezone ?? value.timezone,
+      timezone: c?.timezones[0] ?? value.timezone,
       currency: c?.currency ?? value.currency,
     });
   }
@@ -107,9 +127,9 @@ export function Step1Business({
 
         <Field label={t('country')}>
           <Select value={value.country} onChange={(e) => onCountry(e.target.value)}>
-            {COUNTRIES.map((c) => (
-              <option key={c.code} value={c.code}>
-                {locale === 'en' ? c.nameEn : c.nameEs}
+            {countries.map((c) => (
+              <option key={c.value} value={c.value}>
+                {c.label}
               </option>
             ))}
           </Select>
@@ -118,7 +138,7 @@ export function Step1Business({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label={t('timezone')}>
             <Select value={value.timezone} onChange={(e) => set({ timezone: e.target.value })}>
-              {[...new Set([value.timezone, ...TIMEZONES])].map((tz) => (
+              {[...new Set([value.timezone, ...timezones])].map((tz) => (
                 <option key={tz} value={tz}>
                   {tzLabel(tz)}
                 </option>
@@ -127,9 +147,9 @@ export function Step1Business({
           </Field>
           <Field label={t('currency')}>
             <Select value={value.currency} onChange={(e) => set({ currency: e.target.value })}>
-              {[...new Set([value.currency, ...CURRENCIES])].map((c) => (
-                <option key={c} value={c}>
-                  {currencyLabel(c, locale)}
+              {currencies.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
                 </option>
               ))}
             </Select>

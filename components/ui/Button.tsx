@@ -5,20 +5,20 @@ import { Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const buttonVariants = cva(
-  // Botones: 16px / 600, radio pill (CLAUDE.md §5).
-  'inline-flex items-center justify-center gap-2 rounded-button text-base font-semibold whitespace-nowrap transition-colors duration-150 disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-5 [&_svg]:shrink-0',
+  // Botones: 15px / 600, radio 8px (CLAUDE.md §5).
+  'inline-flex items-center justify-center gap-2 rounded-button text-[15px] font-semibold whitespace-nowrap transition-[background-color,border-color,color,transform] duration-150 active:translate-y-px disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-5 [&_svg]:shrink-0',
   {
     variants: {
       variant: {
         primary: 'bg-accent text-accent-foreground hover:bg-accent-hover',
-        secondary: 'border border-ink bg-surface text-ink hover:bg-surface-alt',
+        secondary: 'border border-ink/20 bg-surface text-ink hover:border-ink/45',
         ghost: 'bg-transparent text-ink hover:bg-surface-alt',
-        destructive: 'bg-warning text-white hover:opacity-90',
+        destructive: 'bg-warning text-white hover:bg-warning/90',
       },
       size: {
         sm: 'h-10 px-4 text-sm',
-        md: 'h-12 px-6',
-        lg: 'h-14 px-8',
+        md: 'h-11 px-5',
+        lg: 'h-13 px-6 text-base',
       },
     },
     defaultVariants: {

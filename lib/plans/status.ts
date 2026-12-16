@@ -10,7 +10,7 @@ import 'server-only';
 import { DateTime } from 'luxon';
 import type { ServiceClient } from '@/lib/db/service';
 import type { createClient } from '@/lib/db/server';
-import { getLimit, getPlan, TRIAL_DAYS, type PlanId } from './config';
+import { getLimit, getPlan, staffLimitWithSeats, TRIAL_DAYS, type PlanId } from './config';
 
 /** Acepta tanto el cliente autenticado (RLS) como el service client. */
 type AnyDb = ServiceClient | Awaited<ReturnType<typeof createClient>>;
@@ -81,7 +81,13 @@ function metric(used: number, limit: number): UsageMetric {
  * (misma cuenta que el guard de la DB); `staff` cuenta staff activo; `whatsapp`
  * lee `notification_usage` del período UTC actual.
  */
-export async function getPlanUsage(db: AnyDb, businessId: string, tier: PlanId): Promise<PlanUsage> {
+export async function getPlanUsage(
+  db: AnyDb,
+  businessId: string,
+  tier: PlanId,
+  /** Asientos comprados sobre la base del plan (solo Studio). */
+  extraSeats = 0,
+): Promise<PlanUsage> {
   const period = DateTime.utc().toFormat('yyyy-MM');
 
   const [{ data: bookingsUsed }, { count: staffUsed }, { data: waRows }] = await Promise.all([
@@ -103,7 +109,7 @@ export async function getPlanUsage(db: AnyDb, businessId: string, tier: PlanId):
 
   return {
     bookings: metric(bookingsUsed ?? 0, getLimit(tier, 'bookingsPerMonth')),
-    staff: metric(staffUsed ?? 0, getLimit(tier, 'staff')),
+    staff: metric(staffUsed ?? 0, staffLimitWithSeats(tier, extraSeats)),
     whatsapp: metric(whatsappUsed, getPlan(tier).limits.whatsappPerMonth),
   };
 }

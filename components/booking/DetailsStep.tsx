@@ -1,29 +1,29 @@
 'use client';
 
-import { useState } from 'react';
-import { Info } from 'lucide-react';
+import type { Locale } from '@/lib/i18n/routing';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { depositAmount, formatMoney } from '@/lib/booking/format';
+import { formatMoney } from '@/lib/booking/format';
 import { guestDetailsSchema } from '@/lib/booking/schema';
-import type {
-  BookingBusinessDTO,
-  BookingPoliciesDTO,
-  BookingServiceDTO,
-  BookingStaffDTO,
-  BookingFailure,
-  SlotDTO,
-} from '@/lib/booking/types';
+import type { BookingBusinessDTO, BookingFailure, BookingServiceDTO } from '@/lib/booking/types';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { cn } from '@/lib/utils';
+import { Textarea } from '@/components/ui/Textarea';
+
+export interface GuestValues {
+  fullName: string;
+  email: string;
+  phone: string;
+  note: string;
+}
 
 interface Props {
   business: BookingBusinessDTO;
-  policies: BookingPoliciesDTO;
   service: BookingServiceDTO;
-  slot: SlotDTO;
-  staff: BookingStaffDTO | null;
-  locale: 'es' | 'en';
+  locale: Locale;
+  /** Viven en `BookingFlow`: si otro toma la hora y hay que elegir de nuevo, no se pierden. */
+  values: GuestValues;
+  onChange: (values: GuestValues) => void;
   submitting: boolean;
   error: BookingFailure | null;
   onConfirm: (guest: { fullName: string; email?: string; phone?: string; note?: string }) => void;
@@ -32,28 +32,29 @@ interface Props {
 type FieldErrors = Partial<Record<'fullName' | 'email' | 'phone', string>>;
 
 /**
- * Paso 4: datos del cliente (guest checkout) + resumen del anticipo. Valida con
- * el mismo esquema Zod del server action (CLAUDE.md §6). El cobro real es de una
- * sesión posterior: aquí solo se muestra el monto y un placeholder claro.
+ * Paso 4: datos del cliente (guest checkout) y lo que paga. Valida con el mismo
+ * esquema Zod del server action (CLAUDE.md §6).
  */
 export function DetailsStep({
   business,
-  policies,
   service,
   locale,
+  values,
+  onChange,
   submitting,
   error,
   onConfirm,
 }: Props) {
   const t = useTranslations('booking.details');
   const errT = useTranslations('booking.errors');
-  const [values, setValues] = useState({ fullName: '', email: '', phone: '', note: '' });
   const [errors, setErrors] = useState<FieldErrors>({});
+  const [noteOpen, setNoteOpen] = useState(values.note !== '');
 
-  const deposit = depositAmount(policies, service.priceAmount);
-  const hasDeposit = deposit > 0;
+  const set = (patch: Partial<GuestValues>) => onChange({ ...values, ...patch });
 
-  function submit() {
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitting) return;
     const parsed = guestDetailsSchema.safeParse(values);
     if (!parsed.success) {
       const next: FieldErrors = {};
@@ -61,10 +62,12 @@ export function DetailsStep({
         const field = issue.path[0];
         // El `message` es un código i18n (ver schema.ts); lo traducimos aquí.
         if (field === 'fullName' || field === 'email' || field === 'phone') {
-          next[field] = errT(issue.message);
+          next[field] ??= errT(issue.message);
         }
       }
       setErrors(next);
+      const first = (['fullName', 'email', 'phone'] as const).find((f) => next[f]);
+      if (first) event.currentTarget.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
       return;
     }
     setErrors({});
@@ -72,88 +75,87 @@ export function DetailsStep({
   }
 
   return (
-    <div className="flex flex-1 flex-col px-5 pt-2 pb-8">
-      <h1 className="text-ink text-h3">{t('title')}</h1>
-      <p className="text-ink-secondary text-small mt-1 mb-5">{t('guestHint')}</p>
+    <form noValidate onSubmit={submit} className="max-w-xl">
+      <p className="text-ink-secondary -mt-3 mb-6">{t('guestHint')}</p>
 
-      <div className="flex flex-col gap-4">
-        <Field label={t('name')} error={errors.fullName}>
-          <Input
-            value={values.fullName}
-            placeholder={t('namePlaceholder')}
-            aria-invalid={Boolean(errors.fullName)}
-            onChange={(e) => setValues((v) => ({ ...v, fullName: e.target.value }))}
-          />
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Field label={t('name')} error={errors.fullName} className="sm:col-span-2">
+          {(field) => (
+            <Input
+              {...field}
+              name="fullName"
+              autoComplete="name"
+              value={values.fullName}
+              placeholder={t('namePlaceholder')}
+              onChange={(e) => set({ fullName: e.target.value })}
+            />
+          )}
         </Field>
         <Field label={t('email')} error={errors.email}>
-          <Input
-            type="email"
-            inputMode="email"
-            value={values.email}
-            placeholder="tucorreo@email.com"
-            aria-invalid={Boolean(errors.email)}
-            onChange={(e) => setValues((v) => ({ ...v, email: e.target.value }))}
-          />
+          {(field) => (
+            <Input
+              {...field}
+              name="email"
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              value={values.email}
+              placeholder={t('emailPlaceholder')}
+              onChange={(e) => set({ email: e.target.value })}
+            />
+          )}
         </Field>
         <Field label={t('phone')} error={errors.phone}>
-          <Input
-            type="tel"
-            inputMode="tel"
-            value={values.phone}
-            placeholder="+56 9 …"
-            aria-invalid={Boolean(errors.phone)}
-            onChange={(e) => setValues((v) => ({ ...v, phone: e.target.value }))}
-          />
+          {(field) => (
+            <Input
+              {...field}
+              name="phone"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              value={values.phone}
+              placeholder={t('phonePlaceholder')}
+              onChange={(e) => set({ phone: e.target.value })}
+            />
+          )}
         </Field>
-        <Field label={t('note')}>
-          <textarea
-            rows={2}
-            value={values.note}
-            placeholder={t('notePlaceholder')}
-            onChange={(e) => setValues((v) => ({ ...v, note: e.target.value }))}
-            className="rounded-input border-border bg-surface text-ink focus:border-accent focus:ring-accent/20 w-full resize-none border px-4 py-3 text-base outline-none focus:ring-2"
-          />
-        </Field>
-      </div>
-
-      {/* Resumen + anticipo */}
-      <div className="bg-surface-alt border-border rounded-card mt-5 border p-4">
-        <div className="text-small mb-2 flex justify-between">
-          <span className="text-ink-secondary">
-            {t('summaryService', { service: service.name, duration: service.durationMin })}
-          </span>
-          <b className="text-ink">{formatMoney(service.priceAmount, business.currency, locale)}</b>
+        <div className="sm:col-span-2">
+          {noteOpen ? (
+            <Field label={t('note')}>
+              {(field) => (
+                <Textarea
+                  {...field}
+                  rows={3}
+                  // Se abre por un toque explícito: el siguiente gesto es escribir.
+                  autoFocus={values.note === ''}
+                  value={values.note}
+                  placeholder={t('notePlaceholder')}
+                  onChange={(e) => set({ note: e.target.value })}
+                />
+              )}
+            </Field>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setNoteOpen(true)}
+              className="text-accent-hover rounded-button hover:bg-accent-soft -mx-3 h-11 px-3 text-sm font-semibold transition-colors"
+            >
+              {t('addNote')}
+            </button>
+          )}
         </div>
-
-        {hasDeposit ? (
-          <>
-            <div className="text-small flex justify-between">
-              <span className="text-ink-secondary">
-                {policies.depositType === 'percent' && policies.depositPercent != null
-                  ? t('deposit', { percent: policies.depositPercent })
-                  : t('depositFixed')}
-              </span>
-              <b className="text-ink">{formatMoney(deposit, business.currency, locale)}</b>
-            </div>
-            <div className="border-border my-3 border-t border-dashed" />
-            <div className="text-ink-secondary text-small flex justify-between">
-              <span>{t('payToday')}</span>
-              <span>{formatMoney(deposit, business.currency, locale)}</span>
-            </div>
-            {/* PLACEHOLDER DE PAGO — el cobro real (Stripe/Mercado Pago) es de la
-                sesión de pagos. Aquí solo se informa. */}
-            <p className="text-ink-tertiary mt-3 flex items-start gap-1.5 text-xs">
-              <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-              {t('paymentPlaceholder')}
-            </p>
-          </>
-        ) : (
-          <p className="text-ink-secondary text-small">{t('noDeposit')}</p>
-        )}
       </div>
 
+      <dl className="border-border mt-6 flex flex-col gap-1.5 border-t pt-5">
+        <div className="text-ink flex items-baseline justify-between gap-4">
+          <dt className="font-semibold">{t('payAtVenue')}</dt>
+          <dd className="text-2xl font-semibold tracking-tight">
+            {formatMoney(service.priceAmount, business.currency, locale)}
+          </dd>
+        </div>
+      </dl>
       {error && error !== 'slot_taken' && error !== 'slot_unavailable' && (
-        <p role="alert" className="text-warning text-small mt-4">
+        <p role="alert" className="bg-warning-soft text-warning rounded-input mt-5 px-4 py-3">
           {error === 'contact_required'
             ? errT('contactRequired')
             : error === 'at_capacity'
@@ -162,36 +164,47 @@ export function DetailsStep({
         </p>
       )}
 
-      <div className="mt-6">
-        <Button className="w-full" loading={submitting} onClick={submit}>
-          {t('confirm')}
-        </Button>
-      </div>
-    </div>
+      <Button type="submit" size="lg" className="mt-6 w-full" loading={submitting}>
+        {t('confirm')}
+      </Button>
+    </form>
   );
 }
 
 function Field({
   label,
   error,
+  className,
   children,
 }: {
   label: string;
   error?: string;
-  children: React.ReactNode;
+  className?: string;
+  /** Recibe lo que conecta el control con su label y su error. */
+  children: (field: {
+    id: string;
+    'aria-invalid': boolean;
+    'aria-describedby': string | undefined;
+  }) => ReactNode;
 }) {
+  const id = useId();
+  const errorId = `${id}-error`;
+
   return (
-    <label className="block">
-      <span
-        className={cn(
-          'text-small mb-1.5 block font-semibold',
-          error ? 'text-warning' : 'text-ink-secondary',
-        )}
-      >
+    <div className={className}>
+      <label htmlFor={id} className="text-ink mb-1.5 block text-sm font-medium">
         {label}
-      </span>
-      {children}
-      {error && <span className="text-warning mt-1 block text-xs">{error}</span>}
-    </label>
+      </label>
+      {children({
+        id,
+        'aria-invalid': Boolean(error),
+        'aria-describedby': error ? errorId : undefined,
+      })}
+      {error && (
+        <p id={errorId} className="text-warning mt-1.5 text-sm">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }

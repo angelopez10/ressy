@@ -11,7 +11,7 @@ export default async function ClientDetailPage({ params }: Props) {
   setRequestLocale(locale);
 
   const ctx = await getDashboardContext();
-  if (!ctx) redirect(`/${locale}/onboarding`);
+  if (!ctx) redirect('/onboarding');
 
   const client = await getClientDetail(ctx.business.id, id);
   if (!client) notFound();

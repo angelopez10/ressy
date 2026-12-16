@@ -17,12 +17,10 @@ import { cn } from '@/lib/utils';
 export function Step5Done({
   slug,
   accentColor,
-  locale,
   businessId,
 }: {
   slug: string;
   accentColor: string;
-  locale: 'es' | 'en';
   /** Presente en el flujo de onboarding; ausente para el retorno (WelcomeView). */
   businessId?: string | null;
 }) {
@@ -37,7 +35,7 @@ export function Step5Done({
     // Atribuye los eventos de compartir al negocio (funnel de onboarding por
     // grupo), sin crear un perfil personal.
     if (businessId) setBusinessGroup(businessId);
-    const bookingUrl = `${window.location.origin}/${locale}/${slug}`;
+    const bookingUrl = `${window.location.origin}/${slug}`;
     setUrl(bookingUrl);
     QRCode.toDataURL(bookingUrl, {
       width: 200,
@@ -46,7 +44,7 @@ export function Step5Done({
     })
       .then(setQr)
       .catch(() => setQr(null));
-  }, [slug, locale, businessId]);
+  }, [slug, businessId]);
 
   // Muestra el link sin protocolo, más legible.
   const prettyUrl = url.replace(/^https?:\/\//, '');

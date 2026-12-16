@@ -1,98 +1,85 @@
 'use client';
 
-import { ChevronRight, User, Users } from 'lucide-react';
+import { Users } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import type { BookingServiceDTO, BookingStaffDTO } from '@/lib/booking/types';
+import type { BookingLocationDTO, BookingStaffDTO } from '@/lib/booking/types';
+import { Segmented } from '@/components/ui/Segmented';
+import { OptionRow } from './OptionRow';
+
+/** Valor de "todas las sucursales" en el selector; el resto del flujo usa `null`. */
+const ALL = 'all';
 
 interface Props {
-  service: BookingServiceDTO;
   staff: BookingStaffDTO[];
   onSelect: (staffMemberId: string | null) => void;
+  /** Vacío = negocio de una sola sede: no se muestra el selector. */
+  locations: BookingLocationDTO[];
+  locationId: string | null;
+  onSelectLocation: (id: string | null) => void;
 }
 
-/**
- * Paso 2: elegir profesional. "Cualquier profesional" (resaltado con borde ink)
- * más una card por staff habilitado para el servicio. `null` = cualquiera.
- */
-export function StaffStep({ service, staff, onSelect }: Props) {
+/** Paso 2: elegir profesional. `null` = cualquiera. */
+export function StaffStep({ staff, onSelect, locations, locationId, onSelectLocation }: Props) {
   const t = useTranslations('booking.staff');
 
   return (
-    <div className="px-5 pt-2 pb-8">
-      <h1 className="text-ink text-h3">{t('title')}</h1>
-      <p className="text-ink-secondary text-small mt-1">
-        {t('serviceSummary', { service: service.name, duration: service.durationMin })}
-      </p>
-
-      <ul className="mt-5 flex flex-col gap-2.5">
-        <li>
-          <StaffRow
-            highlighted
-            icon={<Users className="size-5" aria-hidden="true" />}
-            title={t('any')}
-            subtitle={t('anyHint')}
-            onClick={() => onSelect(null)}
+    <>
+      {/* Sucursal: filtra la lista de profesionales de abajo. Va acá y no en un
+          paso propio para no alargar el flujo — elegir sede es elegir con quién,
+          no un trámite aparte. */}
+      {locations.length > 0 && (
+        <div className="mb-4">
+          <p className="text-ink-secondary mb-2 text-sm">{t('location')}</p>
+          <Segmented
+            label={t('location')}
+            value={locationId ?? ALL}
+            onChange={(id) => onSelectLocation(id === ALL ? null : id)}
+            options={[
+              { value: ALL, label: t('allLocations') },
+              ...locations.map((l) => ({ value: l.id, label: l.name })),
+            ]}
           />
-        </li>
+        </div>
+      )}
+
+      <ul>
+        <OptionRow
+          title={t('any')}
+          detail={t('anyHint')}
+          leading={
+            <Avatar>
+              <Users className="size-5" aria-hidden="true" />
+            </Avatar>
+          }
+          onClick={() => onSelect(null)}
+        />
         {staff.map((s) => (
-          <li key={s.id}>
-            <StaffRow
-              avatarUrl={s.avatarUrl}
-              icon={<User className="size-5" aria-hidden="true" />}
-              title={s.name}
-              subtitle={s.role ?? undefined}
-              onClick={() => onSelect(s.id)}
-            />
-          </li>
+          <OptionRow
+            key={s.id}
+            title={s.name}
+            detail={s.role ?? undefined}
+            leading={
+              <Avatar>
+                {s.avatarUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={s.avatarUrl} alt="" className="size-full object-cover" />
+                ) : (
+                  <span aria-hidden="true">{s.name.charAt(0)}</span>
+                )}
+              </Avatar>
+            }
+            onClick={() => onSelect(s.id)}
+          />
         ))}
       </ul>
-    </div>
+    </>
   );
 }
 
-function StaffRow({
-  title,
-  subtitle,
-  icon,
-  avatarUrl,
-  highlighted = false,
-  onClick,
-}: {
-  title: string;
-  subtitle?: string;
-  icon: React.ReactNode;
-  avatarUrl?: string | null;
-  highlighted?: boolean;
-  onClick: () => void;
-}) {
+function Avatar({ children }: { children: React.ReactNode }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={[
-        'bg-surface rounded-card flex w-full items-center gap-3.5 border p-3.5 text-left transition-shadow',
-        'hover:shadow-card',
-        highlighted ? 'border-ink' : 'border-border',
-      ].join(' ')}
-    >
-      <span
-        className={[
-          'flex size-12 items-center justify-center overflow-hidden rounded-full',
-          highlighted ? 'bg-accent-soft text-accent-hover' : 'bg-surface-alt text-ink-secondary',
-        ].join(' ')}
-      >
-        {avatarUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={avatarUrl} alt="" className="size-full object-cover" />
-        ) : (
-          icon
-        )}
-      </span>
-      <span className="flex-1">
-        <span className="text-ink block font-semibold">{title}</span>
-        {subtitle && <span className="text-ink-secondary text-small block">{subtitle}</span>}
-      </span>
-      <ChevronRight className="text-ink-tertiary size-5" aria-hidden="true" />
-    </button>
+    <span className="bg-surface-alt text-ink flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold">
+      {children}
+    </span>
   );
 }

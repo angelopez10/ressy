@@ -25,7 +25,7 @@ export default async function DashboardAgendaPage({ params, searchParams }: Prop
 
   const bundle = await getAgenda(resolvedView, date);
   // El layout ya redirige sin negocio; esto es defensa en profundidad.
-  if (!bundle) redirect(`/${locale}/onboarding`);
+  if (!bundle) redirect('/onboarding');
 
   return (
     <CalendarView bundle={bundle} locale={locale} nowIso={new Date().toISOString()} />

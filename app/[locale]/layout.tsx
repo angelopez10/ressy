@@ -3,17 +3,8 @@ import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
 import { hasLocale, NextIntlClientProvider } from 'next-intl';
 import { setRequestLocale } from 'next-intl/server';
-import { Plus_Jakarta_Sans } from 'next/font/google';
+import { brandFont } from '@/lib/fonts';
 import { routing } from '@/lib/i18n/routing';
-
-// Una sola familia para todo el producto (CLAUDE.md §5).
-// Expone `--font-plus-jakarta`, que `globals.css` consume vía `--font-sans`.
-const plusJakarta = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  display: 'swap',
-  variable: '--font-plus-jakarta',
-  weight: ['400', '600', '800'],
-});
 
 export const metadata: Metadata = {
   title: 'Ressy',
@@ -41,7 +32,7 @@ export default async function LocaleLayout({
   setRequestLocale(locale);
 
   return (
-    <html lang={locale} className={plusJakarta.variable}>
+    <html lang={locale} className={brandFont.variable}>
       <body>
         <NextIntlClientProvider>{children}</NextIntlClientProvider>
       </body>

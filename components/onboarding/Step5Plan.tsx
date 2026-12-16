@@ -1,6 +1,6 @@
 'use client';
 
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
@@ -8,8 +8,8 @@ import {
   PLAN_ORDER,
   PLANS,
   priceFor,
+  seatPrice,
   type BillingCycle,
-  type Currency,
   type PlanId,
 } from '@/lib/plans/config';
 
@@ -18,27 +18,22 @@ type TierCopy = { name: string; tagline: string; features: string[] };
 /**
  * Paso 5 — elección de plan. Si eligen Free, se queda en el Team trial de 14 días
  * sin tarjeta (CLAUDE.md §1); si eligen un plan pago, al publicar se los manda al
- * checkout de MP para suscribirse. Precios/orden salen de config; el copy de i18n.
+ * checkout para suscribirse. Precios/orden salen de config; el copy de i18n.
  */
 export function Step5Plan({
   value,
   onChange,
   cycle,
   onCycleChange,
-  currency,
 }: {
   value: PlanId;
   onChange: (id: PlanId) => void;
   cycle: BillingCycle;
   onCycleChange: (c: BillingCycle) => void;
-  /** Moneda del negocio (del paso 1). Cae a CLP si no es una que la config modela. */
-  currency: string;
 }) {
   const t = useTranslations('onboarding.plan');
   const tPricing = useTranslations('marketing.pricing');
-  const uiLocale = useLocale();
 
-  const cur: Currency = currency.toLowerCase() === 'usd' ? 'usd' : 'clp';
   const copy = tPricing.raw('tiers') as Record<PlanId, TierCopy>;
 
   return (
@@ -77,8 +72,8 @@ export function Step5Plan({
           const c = copy[id];
           if (!c) return null;
           const selected = id === value;
-          const isFree = plan.pricing[cur].monthly === 0;
-          const amount = priceFor(id, cur, cycle);
+          const isFree = plan.pricing.monthly === 0;
+          const amount = priceFor(id, cycle);
 
           return (
             <button
@@ -114,10 +109,10 @@ export function Step5Plan({
 
               <div className="flex flex-wrap items-baseline gap-x-1">
                 <span className="text-ink text-3xl font-extrabold tracking-tight">
-                  {formatPlanPrice(amount, cur, uiLocale)}
+                  {formatPlanPrice(amount)}
                 </span>
                 <span className="text-ink-secondary text-sm">
-                  {cur.toUpperCase()}
+                  USD
                   {!isFree ? (cycle === 'yearly' ? tPricing('perYear') : tPricing('perMonth')) : ''}
                 </span>
               </div>
@@ -126,7 +121,7 @@ export function Step5Plan({
                 {c.features.slice(0, 3).map((feature) => (
                   <li key={feature} className="text-ink flex items-start gap-2 text-sm">
                     <Check className="text-accent mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                    <span>{feature}</span>
+                    <span>{feature.replace('{seatPrice}', formatPlanPrice(seatPrice(id)))}</span>
                   </li>
                 ))}
               </ul>

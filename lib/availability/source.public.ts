@@ -77,12 +77,22 @@ export class PublicAvailabilityDataSource implements AvailabilityDataSource {
     const staffFilter = requested.length ? requested : [NIL_UUID];
 
     const [staffRes, schedulesRes, overridesRes, busyRes] = await Promise.all([
-      this.db
-        .from('staff_members')
-        .select('*')
-        .eq('business_id', businessId)
-        .eq('is_active', true)
-        .in('id', staffFilter),
+      // El filtro de sucursal se aplica acá, sobre los candidatos, en vez de en
+      // el motor: multi-sucursal no cambia CÓMO se calcula, solo QUIÉN entra.
+      (query.locationId
+        ? this.db
+            .from('staff_members')
+            .select('*')
+            .eq('business_id', businessId)
+            .eq('is_active', true)
+            .eq('location_id', query.locationId)
+            .in('id', staffFilter)
+        : this.db
+            .from('staff_members')
+            .select('*')
+            .eq('business_id', businessId)
+            .eq('is_active', true)
+            .in('id', staffFilter)),
       this.db
         .from('staff_schedules')
         .select('*')

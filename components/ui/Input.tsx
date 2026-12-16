@@ -8,8 +8,8 @@ function Input({ className, type, ...props }: InputProps) {
     <input
       type={type}
       className={cn(
-        // Inputs: radio 12px, borde en reposo (CLAUDE.md §5).
-        'rounded-input border-border bg-surface text-ink flex h-12 w-full border px-4 text-base',
+        // Inputs: radio 8px, borde en reposo (CLAUDE.md §5).
+        'rounded-input border-border bg-surface text-ink flex h-11 w-full border px-3.5 text-base',
         'transition-colors duration-150 outline-none',
         'hover:border-ink-tertiary',
         'focus:border-accent focus:ring-accent/20 focus:ring-2',

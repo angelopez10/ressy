@@ -17,7 +17,7 @@ import {
  * Email al CLIENTE FINAL para todo el ciclo de una reserva: confirmación,
  * recordatorio, reagende, cancelación y post-servicio. Marca del NEGOCIO (el
  * cliente ve su logo/color). El `variant` solo cambia encabezado, intro y CTA;
- * las cadenas llegan resueltas en el idioma del cliente (render.ts).
+ * las cadenas llegan resueltas (render.ts).
  */
 export interface ClientBookingEmailProps {
   accent: string;

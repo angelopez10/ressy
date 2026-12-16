@@ -1,6 +1,5 @@
 import { useTranslations } from 'next-intl';
 import { Link } from '@/lib/i18n/navigation';
-import { LocaleSwitcher } from '@/components/LocaleSwitcher';
 
 export function SiteHeader() {
   const t = useTranslations();
@@ -25,7 +24,6 @@ export function SiteHeader() {
           >
             {t('nav.dashboard')}
           </Link>
-          <LocaleSwitcher />
         </div>
       </div>
     </header>

@@ -1,77 +1,75 @@
 import { useTranslations } from 'next-intl';
-import { CalendarCheck, MessageSquareX } from 'lucide-react';
-import { Card } from '@/components/ui/Card';
+import { cn } from '@/lib/utils';
 import { SectionHeading } from './SectionHeading';
 
-type Slot = { time: string; service: string; client: string };
+type Row = { day: string; time: string; chat: string; mine: boolean; ressy: string };
 
 /**
- * "Antes → Con Ressy": el caos de WhatsApp (burbujas de chat) frente a una agenda
- * ordenada de reservas confirmadas. Portado del mockup RessyLanding.
+ * La misma reserva contada dos veces sobre una sola línea de tiempo: a la
+ * izquierda por WhatsApp, a la derecha con Ressy (como bloques de la agenda). Las horas son las mismas, así
+ * que cada fila se lee como comparación directa.
  */
 export function PainSolution() {
   const t = useTranslations('marketing.pain');
-  const chat = t.raw('chat') as string[];
-  const slots = t.raw('slots') as Slot[];
-  const accents = ['bg-success', 'bg-accent', 'bg-success'];
+  const rows = t.raw('rows') as Row[];
 
   return (
-    <section className="container-page py-20 sm:py-24">
-      <SectionHeading eyebrow={t('eyebrow')} title={t('title')} className="mb-12" />
+    <section className="bg-surface-alt py-20 sm:py-28">
+      <div className="container-page">
+        <SectionHeading title={t('title')} className="max-w-[22ch]" />
 
-      <div className="grid items-stretch gap-6 lg:grid-cols-2">
-        {/* Antes: WhatsApp */}
-        <Card className="bg-surface-alt p-7">
-          <p className="text-warning mb-4 flex items-center gap-2 text-sm font-bold">
-            <MessageSquareX className="size-4" aria-hidden="true" />
-            {t('beforeTag')}
-          </p>
-          <div className="flex flex-col gap-2.5">
-            {chat.map((message, i) => {
-              const outgoing = i === 1; // el negocio responde una vez
-              return (
-                <p
-                  key={message}
-                  className={
-                    outgoing
-                      ? 'bg-accent-soft text-ink max-w-[80%] self-end rounded-2xl rounded-br-sm px-3.5 py-3 text-sm'
-                      : 'bg-surface text-ink-secondary max-w-[80%] rounded-2xl rounded-bl-sm px-3.5 py-3 text-sm'
-                  }
-                >
-                  {message}
-                </p>
-              );
-            })}
+        <div className="mt-12 sm:mt-16">
+          <div className="text-ink hidden grid-cols-[120px_1fr_1fr] gap-x-10 pb-4 font-semibold md:grid">
+            <span />
+            <span>{t('whatsapp')}</span>
+            <span>{t('ressy')}</span>
           </div>
-        </Card>
 
-        {/* Con Ressy: agenda */}
-        <Card className="p-7">
-          <p className="text-success mb-4 flex items-center gap-2 text-sm font-bold">
-            <CalendarCheck className="size-4" aria-hidden="true" />
-            {t('afterTag')}
-          </p>
-          <div className="flex flex-col gap-2.5">
-            {slots.map((slot, i) => (
-              <div
-                key={slot.time}
-                className="border-border flex items-center gap-3 rounded-xl border px-3.5 py-3"
+          <ol>
+            {rows.map((row, i) => (
+              <li
+                key={row.time}
+                className="border-ink/12 grid gap-x-10 gap-y-3 border-t py-6 md:grid-cols-[120px_1fr_1fr] md:items-center"
               >
-                <span
-                  className={`${accents[i % accents.length]} h-8 w-1 shrink-0 rounded-full`}
-                  aria-hidden="true"
-                />
-                <span className="flex-1">
-                  <span className="text-ink block text-sm font-semibold">
-                    {slot.time} · {slot.service}
+                <p className="flex items-baseline gap-2 md:flex-col md:gap-0">
+                  <span className="text-ink text-xl font-semibold tracking-tight">{row.time}</span>
+                  {/* El día solo se escribe cuando cambia. */}
+                  <span
+                    className={cn(
+                      'text-ink-secondary text-sm',
+                      row.day === rows[i - 1]?.day && 'md:hidden',
+                    )}
+                  >
+                    {row.day}
                   </span>
-                  <span className="text-ink-secondary block text-xs">{slot.client}</span>
-                </span>
-                <span className="text-success text-xs font-semibold">{t('confirmed')}</span>
-              </div>
+                </p>
+
+                <div>
+                  <p className="text-ink-secondary mb-1 text-sm md:sr-only">{t('whatsapp')}</p>
+                  <p
+                    className={cn(
+                      'scroll-in text-ink w-fit max-w-[34ch] rounded-2xl px-4 py-2.5',
+                      row.mine
+                        ? 'bg-ink/10 origin-bottom-right rounded-br-[4px] md:ml-auto'
+                        : 'bg-surface origin-bottom-left rounded-bl-[4px]',
+                    )}
+                  >
+                    {row.chat}
+                  </p>
+                </div>
+
+                <div>
+                  <p className="text-accent-hover mb-1 text-sm font-medium md:sr-only">
+                    {t('ressy')}
+                  </p>
+                  <p className="scroll-in-late bg-accent-hover text-accent-foreground rounded-input origin-left px-4 py-3 text-lg leading-snug font-medium text-pretty">
+                    {row.ressy}
+                  </p>
+                </div>
+              </li>
             ))}
-          </div>
-        </Card>
+          </ol>
+        </div>
       </div>
     </section>
   );

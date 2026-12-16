@@ -18,8 +18,7 @@ import { createServiceClient, type ServiceClient } from '@/lib/db/service';
 import { defaultChannels } from './channels';
 import { buildBusinessMessage, buildClientMessage, buildDailySummaryMessage, buildTrialEmailMessage } from './render';
 import { loadBookingContext, loadOwnerEmail, loadAgenda, getSettings, type BookingNotifCtx } from './data';
-import type { NotifLocale } from './copy';
-import { getPlan } from '@/lib/plans/config';
+import { canUseFeature, getPlan } from '@/lib/plans/config';
 import { trackServer } from '@/lib/analytics/server';
 import type { AnalyticsEventMap } from '@/lib/analytics/events';
 import { getAppUrl } from './env';
@@ -147,7 +146,9 @@ function clientChannels(
   registry: ChannelRegistry,
   waAllowedByQuota: boolean,
 ): { channel: Channel; to: string }[] {
-  const paidAllowed = ctx.business.tier !== 'free' && ctx.settings.whatsappEnabled && waAllowedByQuota;
+  // El plan decide, no un tier hardcodeado (fuente de verdad: lib/plans/config.ts).
+  const paidAllowed =
+    canUseFeature(ctx.business.tier, 'whatsapp') && ctx.settings.whatsappEnabled && waAllowedByQuota;
   const out: { channel: Channel; to: string }[] = [];
 
   if (paidAllowed && ctx.customer.phone && registry.whatsapp?.isConfigured()) {
@@ -294,7 +295,7 @@ export async function dispatchDailySummary(
 
   const { data: business } = await db
     .from('businesses')
-    .select('name, logo_url, timezone, booking_locale')
+    .select('name, logo_url, timezone')
     .eq('id', businessId)
     .maybeSingle();
   if (!business) return { status: 'skipped' };
@@ -307,7 +308,7 @@ export async function dispatchDailySummary(
   const tz = business.timezone;
   const day = DateTime.now().setZone(tz).startOf('day');
   const items = await loadAgenda(db, businessId, day.toUTC().toISO()!, day.plus({ days: 1 }).toUTC().toISO()!);
-  const dateLabel = day.setLocale(business.booking_locale === 'en' ? 'en' : 'es').toLocaleString(DateTime.DATE_FULL);
+  const dateLabel = day.setLocale('en').toLocaleString(DateTime.DATE_FULL);
 
   const dedupKey = `${businessId}:daily:${day.toISODate()}`;
   const reserved = await reserve(db, {
@@ -321,7 +322,7 @@ export async function dispatchDailySummary(
   if (reserved.skip) return { status: 'skipped' };
 
   const message = buildDailySummaryMessage(
-    { name: business.name, logoUrl: business.logo_url, timezone: tz, bookingLocale: business.booking_locale === 'en' ? 'en' : 'es' },
+    { name: business.name, logoUrl: business.logo_url, timezone: tz },
     items,
     to,
     dateLabel,
@@ -350,15 +351,13 @@ export async function dispatchTrialEmail(
 
   const { data: business } = await db
     .from('businesses')
-    .select('name, logo_url, accent_color, booking_locale')
+    .select('name, logo_url, accent_color')
     .eq('id', args.businessId)
     .maybeSingle();
   if (!business) return { status: 'skipped' };
 
   const to = await loadOwnerEmail(db, args.businessId);
   if (!to) return { status: 'skipped' };
-
-  const locale: NotifLocale = business.booking_locale === 'en' ? 'en' : 'es';
 
   const dedupKey = `${args.businessId}:trial:${args.day}`;
   const reserved = await reserve(db, {
@@ -372,10 +371,10 @@ export async function dispatchTrialEmail(
   if (reserved.skip) return { status: 'skipped' };
 
   const message = buildTrialEmailMessage(
-    { name: business.name, logoUrl: business.logo_url, accentColor: business.accent_color, locale },
+    { name: business.name, logoUrl: business.logo_url, accentColor: business.accent_color },
     args.daysLeft,
     to,
-    `${getAppUrl()}/${locale}/dashboard/settings`,
+    `${getAppUrl()}/dashboard/settings`,
   );
   const result = await email.send(message);
   await finalize(db, reserved.id, result, 'email', to, args.businessId);

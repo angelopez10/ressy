@@ -15,6 +15,7 @@
  * ============================================================================
  */
 
+import { getSubscriptionBilling } from '@/lib/payments';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import type { Enums } from '@/lib/db/types';
@@ -38,20 +39,25 @@ export async function requestAdminCode(): Promise<AdminActionResult> {
   if (res.ok) return { ok: true };
 
   const messages: Record<string, string> = {
-    cooldown: 'Recién te mandamos un código. Esperá un minuto antes de pedir otro.',
-    email_failed: 'No pudimos enviar el email. Revisá la configuración de Resend.',
-    not_configured: 'El panel no está configurado correctamente.',
+    cooldown: 'We just sent you a code. Wait a minute before asking for another.',
+    email_failed: "We couldn't send the email. Check the Resend settings.",
+    not_configured: "The panel isn't set up correctly.",
   };
-  return { ok: false, error: messages[res.reason] ?? 'No se pudo enviar el código.' };
+  return { ok: false, error: messages[res.reason] ?? "Couldn't send the code." };
 }
 
 /** Verifica el código y abre la sesión elevada. */
 export async function verifyAdminCode(raw: unknown): Promise<AdminActionResult> {
   const identity = await requireAdminIdentity();
   const parsed = z
-    .object({ code: z.string().trim().regex(/^\d{6}$/, 'El código son 6 dígitos.') })
+    .object({
+      code: z
+        .string()
+        .trim()
+        .regex(/^\d{6}$/, 'The code has 6 digits.'),
+    })
     .safeParse(raw);
-  if (!parsed.success) return { ok: false, error: 'El código son 6 dígitos.' };
+  if (!parsed.success) return { ok: false, error: 'The code has 6 digits.' };
 
   const res = await verifyOtpAndElevate(identity, parsed.data.code);
   if (res.ok) return { ok: true };
@@ -59,30 +65,31 @@ export async function verifyAdminCode(raw: unknown): Promise<AdminActionResult> 
   // Mensajes deliberadamente parejos: no se distingue "código incorrecto" de
   // "no había ningún desafío abierto".
   const messages: Record<string, string> = {
-    invalid: 'Código incorrecto o vencido. Pedí uno nuevo.',
-    expired: 'El código venció. Pedí uno nuevo.',
-    too_many_attempts: 'Demasiados intentos. Pedí un código nuevo.',
-    not_configured: 'El panel no está configurado correctamente.',
+    invalid: 'Wrong or expired code. Request a new one.',
+    expired: 'The code expired. Request a new one.',
+    too_many_attempts: 'Too many attempts. Request a new code.',
+    not_configured: "The panel isn't set up correctly.",
   };
-  return { ok: false, error: messages[res.reason] ?? 'No se pudo verificar el código.' };
+  return { ok: false, error: messages[res.reason] ?? "Couldn't verify the code." };
 }
 
 const uuid = z.guid();
-const reason = z.string().trim().min(3, 'Contá el motivo (mínimo 3 caracteres).').max(500);
+const reason = z.string().trim().min(3, 'Add a reason (at least 3 characters).').max(500);
 
 /** Impersonar: abre la sesión de soporte de SOLO LECTURA y va al dashboard. */
 export async function impersonateBusiness(raw: unknown): Promise<AdminActionResult> {
   const actor = await requireAdmin();
   const parsed = z.object({ businessId: uuid, reason }).safeParse(raw);
   if (!parsed.success) {
-    return { ok: false, error: parsed.error.issues[0]?.message ?? 'Datos inválidos.' };
+    return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid data.' };
   }
 
   const res = await startImpersonation(actor, parsed.data.businessId, parsed.data.reason);
   if (!res.ok) {
     return {
       ok: false,
-      error: res.reason === 'not_found' ? 'Ese negocio no existe.' : 'No se pudo iniciar la sesión.',
+      error:
+        res.reason === 'not_found' ? "That business doesn't exist." : "Couldn't start the session.",
     };
   }
   return { ok: true };
@@ -113,7 +120,7 @@ export async function extendTrial(raw: unknown): Promise<AdminActionResult> {
   const parsed = z
     .object({ businessId: uuid, days: z.coerce.number().int().min(1).max(90) })
     .safeParse(raw);
-  if (!parsed.success) return { ok: false, error: 'Cantidad de días inválida (1 a 90).' };
+  if (!parsed.success) return { ok: false, error: 'Enter between 1 and 90 days.' };
 
   const db = createAdminDb(actor);
   const { error } = await db.rpc('admin_extend_trial', {
@@ -125,10 +132,13 @@ export async function extendTrial(raw: unknown): Promise<AdminActionResult> {
     p_user_agent: actor.userAgent,
   });
   if (error) {
-    console.error('[admin] extendTrial falló', { business_id: parsed.data.businessId, error: error.message });
-    return { ok: false, error: 'No se pudo extender el trial.' };
+    console.error('[admin] extendTrial falló', {
+      business_id: parsed.data.businessId,
+      error: error.message,
+    });
+    return { ok: false, error: "Couldn't extend the trial." };
   }
-  revalidatePath(`/admin/negocios/${parsed.data.businessId}`);
+  revalidatePath(`/admin/businesses/${parsed.data.businessId}`);
   return { ok: true };
 }
 
@@ -139,7 +149,7 @@ export async function changePlan(raw: unknown): Promise<AdminActionResult> {
   const actor = await requireAdminRole('owner');
   const parsed = z.object({ businessId: uuid, tier: z.enum(TIERS), reason }).safeParse(raw);
   if (!parsed.success) {
-    return { ok: false, error: parsed.error.issues[0]?.message ?? 'Datos inválidos.' };
+    return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid data.' };
   }
 
   const db = createAdminDb(actor);
@@ -153,10 +163,13 @@ export async function changePlan(raw: unknown): Promise<AdminActionResult> {
     p_user_agent: actor.userAgent,
   });
   if (error) {
-    console.error('[admin] changePlan falló', { business_id: parsed.data.businessId, error: error.message });
-    return { ok: false, error: 'No se pudo cambiar el plan.' };
+    console.error('[admin] changePlan falló', {
+      business_id: parsed.data.businessId,
+      error: error.message,
+    });
+    return { ok: false, error: "Couldn't change the plan." };
   }
-  revalidatePath(`/admin/negocios/${parsed.data.businessId}`);
+  revalidatePath(`/admin/businesses/${parsed.data.businessId}`);
   return { ok: true };
 }
 
@@ -165,7 +178,7 @@ export async function setSuspended(raw: unknown): Promise<AdminActionResult> {
   const actor = await requireAdminRole('owner');
   const parsed = z.object({ businessId: uuid, suspended: z.boolean(), reason }).safeParse(raw);
   if (!parsed.success) {
-    return { ok: false, error: parsed.error.issues[0]?.message ?? 'Datos inválidos.' };
+    return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid data.' };
   }
 
   const db = createAdminDb(actor);
@@ -179,10 +192,13 @@ export async function setSuspended(raw: unknown): Promise<AdminActionResult> {
     p_user_agent: actor.userAgent,
   });
   if (error) {
-    console.error('[admin] setSuspended falló', { business_id: parsed.data.businessId, error: error.message });
-    return { ok: false, error: 'No se pudo cambiar el estado de la cuenta.' };
+    console.error('[admin] setSuspended falló', {
+      business_id: parsed.data.businessId,
+      error: error.message,
+    });
+    return { ok: false, error: "Couldn't change the account status." };
   }
-  revalidatePath(`/admin/negocios/${parsed.data.businessId}`);
+  revalidatePath(`/admin/businesses/${parsed.data.businessId}`);
   return { ok: true };
 }
 
@@ -191,10 +207,30 @@ export async function cancelSubscription(raw: unknown): Promise<AdminActionResul
   const actor = await requireAdminRole('owner');
   const parsed = z.object({ businessId: uuid, reason }).safeParse(raw);
   if (!parsed.success) {
-    return { ok: false, error: parsed.error.issues[0]?.message ?? 'Datos inválidos.' };
+    return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid data.' };
   }
 
   const db = createAdminDb(actor);
+
+  // Primero se corta el cobro en Paddle: marcar la baja solo acá dejaría al negocio
+  // sin plan y pagando.
+  const { data: sub } = await db
+    .from('subscriptions')
+    .select('paddle_subscription_id')
+    .eq('business_id', parsed.data.businessId)
+    .maybeSingle();
+  if (sub?.paddle_subscription_id) {
+    try {
+      await getSubscriptionBilling().cancel(sub.paddle_subscription_id);
+    } catch (e) {
+      console.error('[admin] Paddle rechazó la cancelación', {
+        business_id: parsed.data.businessId,
+        error: String(e),
+      });
+      return { ok: false, error: "Paddle didn't accept the cancellation. Nothing was changed." };
+    }
+  }
+
   const { error } = await db.rpc('admin_cancel_subscription', {
     p_business_id: parsed.data.businessId,
     p_reason: parsed.data.reason,
@@ -208,8 +244,8 @@ export async function cancelSubscription(raw: unknown): Promise<AdminActionResul
       business_id: parsed.data.businessId,
       error: error.message,
     });
-    return { ok: false, error: 'No se pudo cancelar la suscripción.' };
+    return { ok: false, error: "Couldn't cancel the subscription." };
   }
-  revalidatePath(`/admin/negocios/${parsed.data.businessId}`);
+  revalidatePath(`/admin/businesses/${parsed.data.businessId}`);
   return { ok: true };
 }

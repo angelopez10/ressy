@@ -33,7 +33,6 @@ export interface DashboardContext {
     category: string | null;
     timezone: string;
     currency: string;
-    bookingLocale: 'es' | 'en';
     accentColor: string | null;
     logoUrl: string | null;
     address: string | null;
@@ -43,6 +42,8 @@ export interface DashboardContext {
     suspendedReason: string | null;
   };
   tier: Enums<'subscription_tier'>;
+  /** Asientos comprados por sobre la base del plan (solo Studio). */
+  extraSeats: number;
   /** Estado del trial de 14 días (Team). Alimenta el banner del dashboard. */
   trial: TrialInfo;
   /** ¿El miembro actual ve toda la agenda o solo lo suyo? (admins ⇒ true) */
@@ -81,7 +82,7 @@ export async function getDashboardContext(): Promise<DashboardContext | null> {
   const { data: biz } = await db
     .from('businesses')
     .select(
-      'id, slug, name, category, timezone, currency, booking_locale, accent_color, logo_url, address, is_published, suspended_at, suspended_reason',
+      'id, slug, name, category, timezone, currency, accent_color, logo_url, address, is_published, suspended_at, suspended_reason',
     )
     .eq('id', businessId)
     .maybeSingle();
@@ -90,7 +91,7 @@ export async function getDashboardContext(): Promise<DashboardContext | null> {
   const [{ data: sub }, { data: member }] = await Promise.all([
     db
       .from('subscriptions')
-      .select('tier, is_trial, trial_ends_at')
+      .select('tier, is_trial, trial_ends_at, extra_seats')
       .eq('business_id', biz.id)
       .maybeSingle(),
     db.from('business_members').select('role').eq('business_id', biz.id).maybeSingle(),
@@ -119,7 +120,6 @@ export async function getDashboardContext(): Promise<DashboardContext | null> {
       category: biz.category,
       timezone: biz.timezone,
       currency: biz.currency,
-      bookingLocale: biz.booking_locale === 'en' ? 'en' : 'es',
       accentColor: biz.accent_color,
       logoUrl: biz.logo_url,
       address: biz.address,
@@ -128,6 +128,7 @@ export async function getDashboardContext(): Promise<DashboardContext | null> {
       suspendedReason: biz.suspended_reason,
     },
     tier: isPlanId(sub?.tier) ? sub.tier : 'free',
+    extraSeats: sub?.extra_seats ?? 0,
     trial: toTrialInfo({
       is_trial: sub?.is_trial ?? false,
       trial_ends_at: sub?.trial_ends_at ?? null,

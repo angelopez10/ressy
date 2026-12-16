@@ -6,7 +6,9 @@ import { Modal, ModalHeader } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Switch } from '@/components/ui/Switch';
+import { Select } from '@/components/ui/Select';
 import { saveStaff } from '@/lib/dashboard/team.actions';
+import { PlanFeatureHint } from '@/components/dashboard/PlanFeatureHint';
 import type { TeamMember, ServiceOption } from '@/lib/dashboard/team';
 import { useIsMobile } from '@/components/dashboard/calendar/useIsMobile';
 import { cn } from '@/lib/utils';
@@ -19,11 +21,17 @@ export function TeamFormModal({
   services,
   onClose,
   onSaved,
+  canUsePermissions,
+  locations,
 }: {
   member: TeamMember | null;
   services: ServiceOption[];
   onClose: () => void;
   onSaved: (created: boolean) => void;
+  /** features.staffPermissions del plan actual (Team+). */
+  canUsePermissions: boolean;
+  /** Sucursales activas. Vacío = negocio de una sola sede: no se muestra. */
+  locations: { id: string; name: string }[];
 }) {
   const t = useTranslations('dashboard.team');
   const te = useTranslations('dashboard.team.errors');
@@ -33,6 +41,7 @@ export function TeamFormModal({
   const [name, setName] = useState(member?.name ?? '');
   const [role, setRole] = useState(member?.role ?? '');
   const [canViewAll, setCanViewAll] = useState(member?.canViewAll ?? false);
+  const [locationId, setLocationId] = useState<string | null>(member?.locationId ?? null);
   const [serviceIds, setServiceIds] = useState<string[]>(member?.serviceIds ?? services.map((s) => s.id));
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -44,10 +53,13 @@ export function TeamFormModal({
   async function submit() {
     setError(null);
     setLoading(true);
-    const res = await saveStaff({ id: member?.id, name, role, canViewAll, serviceIds });
+    const res = await saveStaff({ id: member?.id, name, role, canViewAll, serviceIds, locationId });
     setLoading(false);
     if (res.ok) onSaved(!member);
-    else setError(te(['nameRequired', 'planLimit'].includes(res.error) ? res.error : 'generic'));
+    else
+      setError(
+        te(['nameRequired', 'planLimit', 'permissionsPlan'].includes(res.error) ? res.error : 'generic'),
+      );
   }
 
   return (
@@ -63,12 +75,37 @@ export function TeamFormModal({
           <Input value={role} onChange={(e) => setRole(e.target.value)} placeholder={t('form.rolePlaceholder')} />
         </label>
 
+        {locations.length > 0 && (
+          <label className={field}>
+            <span className={label}>{t('form.location')}</span>
+            <Select
+              value={locationId ?? ''}
+              onChange={(e) => setLocationId(e.target.value || null)}
+            >
+              <option value="">{t('form.mainLocation')}</option>
+              {locations.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                </option>
+              ))}
+            </Select>
+          </label>
+        )}
+
+        {/* Permisos por profesional son feature de plan (Team+). Bloqueado, no
+            oculto: el negocio ve que existe. El servidor y la DB revalidan. */}
         <div className="border-border rounded-input flex flex-col gap-1 border p-4">
           <div className="flex items-center justify-between">
             <span className="text-ink text-sm font-medium">{t('form.canViewAll')}</span>
-            <Switch checked={canViewAll} onChange={setCanViewAll} label={t('form.canViewAll')} />
+            <Switch
+              checked={canUsePermissions && canViewAll}
+              onChange={setCanViewAll}
+              label={t('form.canViewAll')}
+              disabled={!canUsePermissions}
+            />
           </div>
           <p className="text-ink-tertiary text-xs">{t('form.canViewAllHint')}</p>
+          {!canUsePermissions && <PlanFeatureHint feature="staffPermissions" />}
         </div>
 
         {services.length > 0 && (

@@ -21,14 +21,14 @@ export function AdminSignOut() {
       onClick={() =>
         startTransition(async () => {
           await signOutAdmin();
-          router.push('/admin/acceso');
+          router.push('/admin/access');
           router.refresh();
         })
       }
       className="text-ink-secondary hover:text-ink flex items-center gap-1.5 text-sm font-semibold disabled:opacity-60"
     >
       <LogOut className="size-4" aria-hidden="true" />
-      {pending ? 'Saliendo…' : 'Salir'}
+      {pending ? 'Signing out…' : 'Sign out'}
     </button>
   );
 }

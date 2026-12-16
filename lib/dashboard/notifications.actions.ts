@@ -4,6 +4,7 @@
 
 import { z } from 'zod';
 import { createClient } from '@/lib/db/server';
+import { canUseFeature } from '@/lib/plans/config';
 import { getWritableDashboardContext } from './context';
 
 export type NotifSettingsResult = { ok: true } | { ok: false; error: string };
@@ -45,7 +46,9 @@ export async function saveNotificationSettings(raw: unknown): Promise<NotifSetti
     business_cancellation_enabled: d.businessCancellationEnabled,
     daily_summary_enabled: d.dailySummaryEnabled,
     daily_summary_hour: d.dailySummaryHour,
-    whatsapp_enabled: d.whatsappEnabled,
+    // El plan manda: el switch de la UI ya viene deshabilitado en Free, pero un
+    // POST directo no puede activar un canal que el plan no incluye.
+    whatsapp_enabled: d.whatsappEnabled && canUseFeature(ctx.tier, 'whatsapp'),
     custom_message: d.customMessage || null,
   });
   if (error) return { ok: false, error: 'generic' };

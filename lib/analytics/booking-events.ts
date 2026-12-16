@@ -42,17 +42,15 @@ function toOrigin(source: string | null | undefined): Origin {
 /**
  * Trackea `booking_created` y, si corresponde, `first_booking_received`. Se
  * llama cuando la reserva pasa a ser REAL:
- *   - reserva pública sin anticipo → al crearse (ya confirmed)
+ *   - reserva pública → al crearse (confirmed)
  *   - reserva manual → al crearse (confirmed)
- *   - reserva con anticipo → en el webhook, SOLO cuando confirmó el pago
  *
- * `withDeposit` lo decide el call site (sabe por qué camino viene); `origin` se
- * infiere del `source` de la reserva si no se pasa.
+ * `origin` se infiere del `source` de la reserva si no se pasa.
  */
 export async function trackBookingCreated(
   db: AnyDb,
   bookingId: string,
-  opts: { withDeposit: boolean; origin?: Origin },
+  opts: { origin?: Origin } = {},
 ): Promise<void> {
   const { data: booking } = await db
     .from('bookings')
@@ -68,7 +66,6 @@ export async function trackBookingCreated(
   await trackServer('booking_created', businessId, {
     ...common,
     origin,
-    with_deposit: opts.withDeposit,
   });
 
   // ¿Es la PRIMERA reserva real del negocio? Cuenta las reales (esta incluida).

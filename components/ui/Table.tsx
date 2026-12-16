@@ -4,10 +4,16 @@ import { cn } from '@/lib/utils';
 /**
  * Tabla del dashboard. Envuélvela en `<TableScroll>` para que en móvil haga
  * scroll horizontal controlado en vez de romper el layout (CLAUDE.md: tablas
- * usables en móvil). Estilos alineados al mockup: header en mayúsculas, filas
+ * usables en móvil). Estilos alineados al mockup: header discreto, filas
  * con borde inferior y hover suave.
  */
-export function TableScroll({ children, className }: { children: React.ReactNode; className?: string }) {
+export function TableScroll({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
   return (
     <div className={cn('border-border rounded-card w-full overflow-x-auto border', className)}>
       {children}
@@ -23,7 +29,7 @@ export function Th({ className, ...props }: React.ThHTMLAttributes<HTMLTableCell
   return (
     <th
       className={cn(
-        'text-ink-secondary border-border border-b px-4 py-3 text-xs font-semibold tracking-wide uppercase',
+        'text-ink-secondary border-border border-b px-4 py-3 text-[13px] font-medium',
         className,
       )}
       {...props}

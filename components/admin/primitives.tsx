@@ -81,10 +81,10 @@ export function Kpi({
               {delta.pct >= 0 ? '+' : ''}
               {delta.pct}%
             </span>
-            <span className="text-ink-tertiary font-medium">vs. período ant.</span>
+            <span className="text-ink-tertiary font-medium">vs. previous period</span>
           </>
         ) : (
-          <span className="text-ink-tertiary font-medium">{hint ?? 'sin comparación'}</span>
+          <span className="text-ink-tertiary font-medium">{hint ?? 'no comparison'}</span>
         )}
       </div>
     </div>
@@ -119,7 +119,7 @@ export function FunnelBar({
           style={{ width: `${width}%`, backgroundColor: color }}
         />
       </div>
-      {drop ? <p className="text-warning mt-1 text-[11px]">↓ {drop} de fuga</p> : null}
+      {drop ? <p className="text-warning mt-1 text-[11px]">↓ {drop} drop-off</p> : null}
     </div>
   );
 }

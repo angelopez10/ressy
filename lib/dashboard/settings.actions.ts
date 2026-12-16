@@ -9,9 +9,6 @@
 
 import { z } from 'zod';
 import { createClient } from '@/lib/db/server';
-import { createServiceClient } from '@/lib/db/service';
-import { getConnectionInfo } from '@/lib/payments/mercadopago/account';
-import { canUseFeature } from '@/lib/plans/config';
 import { getDashboardContext, getWritableDashboardContext } from './context';
 
 export type SettingsResult = { ok: true } | { ok: false; error: string };
@@ -49,24 +46,11 @@ export async function saveBusinessInfo(raw: unknown): Promise<SettingsResult> {
   return { ok: true };
 }
 
-const policiesInput = z
-  .object({
-    minLeadTimeMin: z.coerce.number().int().min(0).max(20160),
-    maxAdvanceDays: z.coerce.number().int().min(1).max(730),
-    cancellationWindowHours: z.coerce.number().int().min(0).max(720),
-    depositType: z.enum(['none', 'percent', 'fixed']),
-    depositPercent: z.coerce.number().int().min(1).max(100).nullable().optional(),
-    depositAmount: z.coerce.number().int().min(0).nullable().optional(),
-    noShowFeeAmount: z.coerce.number().int().min(0),
-  })
-  // Coherencia igual que el CHECK de la tabla.
-  .refine(
-    (d) =>
-      (d.depositType === 'none') ||
-      (d.depositType === 'percent' && d.depositPercent != null) ||
-      (d.depositType === 'fixed' && d.depositAmount != null),
-    { message: 'generic' },
-  );
+const policiesInput = z.object({
+  minLeadTimeMin: z.coerce.number().int().min(0).max(20160),
+  maxAdvanceDays: z.coerce.number().int().min(1).max(730),
+  cancellationWindowHours: z.coerce.number().int().min(0).max(720),
+});
 
 export async function savePolicies(raw: unknown): Promise<SettingsResult> {
   const ctx = await requireAdmin();
@@ -75,25 +59,14 @@ export async function savePolicies(raw: unknown): Promise<SettingsResult> {
   if (!parsed.success) return { ok: false, error: 'generic' };
   const d = parsed.data;
 
-  // Gating de anticipos (capa de datos): activar cobro de anticipo exige plan
-  // pago Y cuenta MP conectada. Si no, se rechaza (no solo se oculta el botón).
-  if (d.depositType !== 'none') {
-    if (!canUseFeature(ctx.tier, 'deposits')) return { ok: false, error: 'depositPlan' };
-    const conn = await getConnectionInfo(createServiceClient(), ctx.business.id);
-    if (conn.status !== 'connected') return { ok: false, error: 'depositNoMp' };
-  }
-
   const db = await createClient();
+
   const { error } = await db
     .from('business_policies')
     .update({
       min_lead_time_min: d.minLeadTimeMin,
       max_advance_days: d.maxAdvanceDays,
       cancellation_window_hours: d.cancellationWindowHours,
-      deposit_type: d.depositType,
-      deposit_percent: d.depositType === 'percent' ? d.depositPercent : null,
-      deposit_amount: d.depositType === 'fixed' ? d.depositAmount : null,
-      no_show_fee_amount: d.noShowFeeAmount,
     })
     .eq('business_id', ctx.business.id);
   if (error) return { ok: false, error: 'generic' };
@@ -108,8 +81,10 @@ const pageInput = z.object({
     .regex(/^[a-z0-9-]+$/, 'slugFormat')
     .min(2)
     .max(50),
-  accentColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
-  bookingLocale: z.enum(['es', 'en']),
+  accentColor: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/)
+    .optional(),
   isPublished: z.boolean(),
 });
 
@@ -134,7 +109,6 @@ export async function saveBookingPage(raw: unknown): Promise<SettingsResult> {
     .update({
       slug: parsed.data.slug,
       accent_color: parsed.data.accentColor ?? null,
-      booking_locale: parsed.data.bookingLocale,
       is_published: parsed.data.isPublished,
     })
     .eq('id', ctx.business.id);
@@ -149,7 +123,10 @@ export async function updateLogoUrl(url: string): Promise<SettingsResult> {
   const parsed = z.url().safeParse(url);
   if (!parsed.success) return { ok: false, error: 'generic' };
   const db = await createClient();
-  const { error } = await db.from('businesses').update({ logo_url: parsed.data }).eq('id', ctx.business.id);
+  const { error } = await db
+    .from('businesses')
+    .update({ logo_url: parsed.data })
+    .eq('id', ctx.business.id);
   if (error) return { ok: false, error: 'generic' };
   return { ok: true };
 }

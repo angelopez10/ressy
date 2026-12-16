@@ -3,7 +3,6 @@ import { setRequestLocale } from 'next-intl/server';
 import { BookingFlow } from '@/components/booking/BookingFlow';
 import { BookingUnavailable } from '@/components/booking/BookingUnavailable';
 import { BookingFooter } from '@/components/booking/BookingFooter';
-import { PaymentReturn, type PaymentReturnStatus } from '@/components/booking/PaymentReturn';
 import { createClient } from '@/lib/db/server';
 import { parseBookingSource } from '@/lib/booking/schema';
 import { summarizeBusinessHours } from '@/lib/booking/format';
@@ -12,10 +11,8 @@ import type { Locale } from '@/lib/i18n/routing';
 
 type Props = {
   params: Promise<{ locale: Locale; slug: string }>;
-  searchParams: Promise<{ src?: string; payment?: string }>;
+  searchParams: Promise<{ src?: string }>;
 };
-
-const PAYMENT_STATES: PaymentReturnStatus[] = ['success', 'pending', 'failure'];
 
 /**
  * Booking page pública (`getressy.com/{slug}`). El shell del negocio y su
@@ -27,7 +24,7 @@ const PAYMENT_STATES: PaymentReturnStatus[] = ['success', 'pending', 'failure'];
  */
 export default async function BookingPage({ params, searchParams }: Props) {
   const { locale, slug } = await params;
-  const { src, payment } = await searchParams;
+  const { src } = await searchParams;
   setRequestLocale(locale);
 
   const bundle = await loadBundle(slug, locale);
@@ -43,19 +40,6 @@ export default async function BookingPage({ params, searchParams }: Props) {
   });
   const branded = showBranding !== false;
   const footer = branded ? <BookingFooter /> : null;
-
-  // Vuelta desde el checkout de MP. La confirmación real la decide el webhook;
-  // esta pantalla solo informa (success = "confirmando", no "confirmado").
-  if (payment && PAYMENT_STATES.includes(payment as PaymentReturnStatus)) {
-    return (
-      <>
-        <div className="flex-1">
-          <PaymentReturn business={bundle.business} status={payment as PaymentReturnStatus} />
-        </div>
-        {footer}
-      </>
-    );
-  }
 
   // ¿El negocio acepta reservas online? (topa el plan Free en 25/mes). Si no,
   // mostramos un estado neutro y digno — jamás un error técnico (CLAUDE.md).
@@ -95,7 +79,8 @@ async function loadBundle(slug: string, locale: string): Promise<BookingBundle |
 
   if (!business) return null;
 
-  const [servicesRes, staffRes, serviceStaffRes, policiesRes, hoursRes] = await Promise.all([
+  const [servicesRes, staffRes, serviceStaffRes, hoursRes, locationsRes] =
+    await Promise.all([
     db
       .from('services')
       .select(
@@ -106,22 +91,17 @@ async function loadBundle(slug: string, locale: string): Promise<BookingBundle |
       .order('sort_order', { ascending: true }),
     db
       .from('staff_members')
-      .select('id, name, role, avatar_url, sort_order')
+      .select('id, name, role, avatar_url, sort_order, location_id')
       .eq('business_id', business.id)
       .eq('is_active', true)
       .order('sort_order', { ascending: true }),
     db.from('service_staff').select('service_id, staff_member_id').eq('business_id', business.id),
     db
-      .from('business_policies')
-      .select(
-        'deposit_type, deposit_percent, deposit_amount, cancellation_window_hours, min_lead_time_min, max_advance_days',
-      )
-      .eq('business_id', business.id)
-      .maybeSingle(),
-    db
       .from('business_hours')
       .select('weekday, open_time, close_time')
       .eq('business_id', business.id),
+    // Sucursales visibles: la RPC devuelve vacío si el plan no las incluye.
+    db.rpc('public_locations', { p_business_id: business.id }),
   ]);
 
   const staffOrder = new Map((staffRes.data ?? []).map((s, i) => [s.id, i] as const));
@@ -153,14 +133,6 @@ async function loadBundle(slug: string, locale: string): Promise<BookingBundle |
         locale,
       ),
     },
-    policies: {
-      depositType: policiesRes.data?.deposit_type ?? 'none',
-      depositPercent: policiesRes.data?.deposit_percent ?? null,
-      depositAmount: policiesRes.data?.deposit_amount ?? null,
-      cancellationWindowHours: policiesRes.data?.cancellation_window_hours ?? 24,
-      minLeadTimeMin: policiesRes.data?.min_lead_time_min ?? 0,
-      maxAdvanceDays: policiesRes.data?.max_advance_days ?? 60,
-    },
     services: (servicesRes.data ?? []).map((s) => ({
       id: s.id,
       name: s.name,
@@ -177,5 +149,16 @@ async function loadBundle(slug: string, locale: string): Promise<BookingBundle |
       avatarUrl: s.avatar_url,
     })),
     serviceStaff,
+    // Vacío si el plan no incluye multi-sucursal: la RPC ya lo gatea, así que
+    // acá no hace falta repetir la comprobación de tier.
+    locations: (locationsRes.data ?? []).map((l) => ({
+      id: l.id,
+      name: l.name,
+      address: l.address,
+      phone: l.phone,
+    })),
+    staffLocations: Object.fromEntries(
+      (staffRes.data ?? []).map((s) => [s.id, s.location_id ?? null]),
+    ),
   };
 }

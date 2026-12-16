@@ -1,6 +1,6 @@
 # Ressy
 
-Plataforma SaaS de reservas para negocios de servicios. Worldwide, bilingüe ES/EN.
+Plataforma SaaS de reservas para negocios de servicios. Worldwide, en inglés.
 
 La fuente de verdad del proyecto es [`CLAUDE.md`](./CLAUDE.md): stack, arquitectura,
 design tokens y convenciones. Este README solo cubre cómo levantar el repo.
@@ -18,7 +18,7 @@ cp .env.example .env.local   # rellena las vars de Supabase
 pnpm dev
 ```
 
-Abre http://localhost:3000 — redirige a `/es` o `/en` según tu `Accept-Language`.
+Abre http://localhost:3000.
 
 > Las vars de Supabase todavía no son necesarias: ninguna pantalla consulta la DB
 > en este corte. El cliente falla explícitamente si faltan cuando se use.
@@ -37,10 +37,10 @@ Abre http://localhost:3000 — redirige a `/es` o `/en` según tu `Accept-Langua
 
 | Ruta                                | Qué es                                                 |
 | ----------------------------------- | ------------------------------------------------------ |
-| `/es` · `/en`                       | Landing placeholder                                    |
-| `/es/styleguide` · `/en/styleguide` | **Los primitivos con los tokens Ressy**                |
-| `/es/dashboard` · `/en/dashboard`   | Shell del dashboard (sin auth)                         |
-| `/es/{slug}`                        | Booking page placeholder (ej. `/es/barberia-el-corte`) |
+| `/`                                 | Landing placeholder                                    |
+| `/styleguide`                       | **Los primitivos con los tokens Ressy**                |
+| `/dashboard`                        | Shell del dashboard (sin auth)                         |
+| `/{slug}`                           | Booking page placeholder (ej. `/barberia-el-corte`)    |
 
 ## Dónde viven los tokens
 
@@ -50,13 +50,13 @@ Tailwind v4 genera la variable CSS _y_ la utilidad a la vez:
 
 ```
 --color-accent: #348d83   →   var(--color-accent) · bg-accent · text-accent
---radius-card: 16px       →   rounded-card
+--radius-card: 10px       →   rounded-card
 --shadow-card: ...        →   shadow-card
 ```
 
 No hay `tailwind.config.ts`: Tailwind v4 es CSS-first y el theme se declara ahí.
-La fuente (Plus Jakarta Sans) la carga `next/font` en
-[`app/[locale]/layout.tsx`](./app/[locale]/layout.tsx) y se conecta al theme vía
+La fuente (Schibsted Grotesk) la carga `next/font` en
+[`lib/fonts.ts`](./lib/fonts.ts) y se conecta al theme vía
 `--font-sans`.
 
 ### Dos trampas conocidas con shadcn/ui
@@ -80,7 +80,7 @@ app/[locale]/
 components/ui/        primitivos (Button, Input, Card, Badge)
 lib/i18n/             routing, request, navigation de next-intl
 lib/db/               cliente de Supabase (browser + server)
-messages/             es.json · en.json
+messages/             en.json
 design-reference/     mockups de Claude Design
 ```
 
@@ -98,7 +98,7 @@ Este corte es solo scaffolding. Pendiente, en orden de roadmap (`CLAUDE.md` §7)
 
 - Esquema de DB, RLS y multi-tenancy por `business_id`
 - Motor de disponibilidad + el constraint `EXCLUDE USING gist` de concurrencia
-- Interfaz `PaymentProvider` (Stripe / Mercado Pago)
+- Interfaz `SubscriptionBilling` (planes, Paddle)
 - Máquina de estados de reserva
 - Auth real (Supabase Auth) y protección de rutas del dashboard
 - Tests (Vitest para disponibilidad y timezones, Playwright para el flujo de reserva)

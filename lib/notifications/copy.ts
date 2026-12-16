@@ -1,11 +1,7 @@
 /**
- * Copy bilingüe de las notificaciones. NO usa next-intl: los jobs de Inngest
- * corren fuera del scope de un request, así que las traducciones viven en un
- * diccionario plano. El idioma es el del CLIENTE FINAL capturado en la reserva
- * (CLAUDE.md §6), no el del negocio.
+ * Textos de las notificaciones. NO usa next-intl: los jobs de Inngest corren fuera
+ * del scope de un request.
  */
-
-export type NotifLocale = 'es' | 'en';
 
 export interface NotifCopy {
   // Asuntos (email)
@@ -33,6 +29,7 @@ export interface NotifCopy {
   labelService: string;
   labelWhen: string;
   labelProfessional: string;
+  labelClient: string;
   labelWhere: string;
   labelDuration: (min: number) => string;
   // Estado de la reserva (badge del email)
@@ -73,69 +70,7 @@ export interface WaArgs {
   custom?: string | null;
 }
 
-const es: NotifCopy = {
-  subjectConfirmation: (b) => `Reserva confirmada en ${b}`,
-  subjectReminder: (b) => `Recordatorio de tu cita en ${b}`,
-  subjectRescheduled: (b) => `Tu cita en ${b} cambió de hora`,
-  subjectCancelled: (b) => `Reserva cancelada · ${b}`,
-  subjectPostService: (b) => `¡Gracias por tu visita a ${b}!`,
-  subjectBusinessNew: (n) => `Nueva reserva: ${n}`,
-  subjectBusinessCancel: (n) => `Reserva cancelada: ${n}`,
-  subjectDailySummary: (d) => `Tu agenda de hoy · ${d}`,
-  greeting: (n) => `Hola ${n},`,
-  confirmedHeading: '¡Reserva confirmada!',
-  confirmedIntro: (b) => `Tu cita en ${b} está confirmada. Aquí están los detalles:`,
-  reminderHeading: 'Te esperamos pronto',
-  reminderIntro: (b) => `Un recordatorio de tu próxima cita en ${b}:`,
-  rescheduledHeading: 'Tu cita cambió de hora',
-  rescheduledIntro: (b) => `Actualizamos tu reserva en ${b}. Nuevos datos:`,
-  cancelledHeading: 'Reserva cancelada',
-  cancelledIntro: (b) => `Tu cita en ${b} fue cancelada. Si fue un error, puedes reservar de nuevo cuando quieras.`,
-  postServiceHeading: '¡Gracias por tu visita!',
-  postServiceIntro: (b) => `Esperamos que lo hayas disfrutado. ¿Reservamos la próxima en ${b}?`,
-  labelService: 'Servicio',
-  labelWhen: 'Cuándo',
-  labelProfessional: 'Profesional',
-  labelWhere: 'Dónde',
-  labelDuration: (m) => `${m} min`,
-  statusConfirmed: 'Confirmada',
-  statusRescheduled: 'Reagendada',
-  statusCancelled: 'Cancelada',
-  manageCta: 'Reagendar o cancelar',
-  bookAgainCta: 'Reservar de nuevo',
-  addToCalendar: 'Agregar al calendario',
-  timezoneNote: (z) => `Hora de ${z}`,
-  businessNewHeading: 'Nueva reserva',
-  businessNewIntro: 'Acabas de recibir una reserva:',
-  businessCancelHeading: 'Un cliente canceló',
-  businessCancelIntro: 'Se liberó este horario en tu agenda:',
-  dailySummaryHeading: 'Tu agenda de hoy',
-  dailySummaryIntro: (c, d) => `Tienes ${c} cita${c === 1 ? '' : 's'} para hoy, ${d}.`,
-  dailySummaryEmpty: 'No tienes citas para hoy. ¡A descansar o a llenar la agenda!',
-  trialEndingSubject: (d) =>
-    d <= 0 ? 'Tu prueba de Team terminó' : `Te quedan ${d} día${d === 1 ? '' : 's'} de Team`,
-  trialEndingHeading: 'Tu prueba de Team está por terminar',
-  trialEndingIntro: (d) =>
-    d <= 0
-      ? 'Tu prueba de 14 días de Team terminó y tu cuenta pasó al plan Free. Mejora cuando quieras para recuperar WhatsApp, tu equipo completo y los reportes.'
-      : `Te quedan ${d} día${d === 1 ? '' : 's'} de tu prueba de Team. Elige un plan para no perder WhatsApp, tu equipo y los reportes avanzados.`,
-  trialEndingCta: 'Ver planes',
-  waConfirmation: (a) =>
-    `✅ *Reserva confirmada* en ${a.business}\n\n📅 ${a.when}\n💇 ${a.service} · ${a.professional}` +
-    (a.custom ? `\n\n📝 ${a.custom}` : '') +
-    `\n\nReagenda o cancela aquí: ${a.manageUrl}`,
-  waReminder: (a) =>
-    `⏰ *Recordatorio* — ${a.business}\n\n📅 ${a.when}\n💇 ${a.service} · ${a.professional}` +
-    (a.custom ? `\n\n📝 ${a.custom}` : '') +
-    `\n\n¿No puedes ir? ${a.manageUrl}`,
-  waRescheduled: (a) =>
-    `🔁 *Tu cita cambió* — ${a.business}\n\nNueva hora: 📅 ${a.when}\n💇 ${a.service} · ${a.professional}\n\nGestiona aquí: ${a.manageUrl}`,
-  waCancelled: (a) =>
-    `❌ *Reserva cancelada* — ${a.business}\n\n${a.service} · ${a.when}\n\nReserva de nuevo cuando quieras.`,
-  footer: 'Enviado con Ressy',
-};
-
-const en: NotifCopy = {
+export const copy: NotifCopy = {
   subjectConfirmation: (b) => `Booking confirmed at ${b}`,
   subjectReminder: (b) => `Reminder for your appointment at ${b}`,
   subjectRescheduled: (b) => `Your appointment at ${b} was rescheduled`,
@@ -158,6 +93,7 @@ const en: NotifCopy = {
   labelService: 'Service',
   labelWhen: 'When',
   labelProfessional: 'Professional',
+  labelClient: 'Client',
   labelWhere: 'Where',
   labelDuration: (m) => `${m} min`,
   statusConfirmed: 'Confirmed',
@@ -196,7 +132,3 @@ const en: NotifCopy = {
     `❌ *Booking cancelled* — ${a.business}\n\n${a.service} · ${a.when}\n\nBook again anytime.`,
   footer: 'Sent with Ressy',
 };
-
-export function copy(locale: NotifLocale): NotifCopy {
-  return locale === 'en' ? en : es;
-}

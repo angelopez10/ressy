@@ -7,7 +7,6 @@ import 'server-only';
 
 import type { ServiceClient } from '@/lib/db/service';
 import type { Enums } from '@/lib/db/types';
-import type { NotifLocale } from './copy';
 
 export interface NotificationSettings {
   confirmationEnabled: boolean;
@@ -54,7 +53,7 @@ export interface BookingNotifCtx {
   };
   service: { name: string; durationMin: number };
   staff: { name: string };
-  customer: { fullName: string; email: string | null; phone: string | null; locale: NotifLocale };
+  customer: { fullName: string; email: string | null; phone: string | null };
   business: {
     id: string;
     name: string;
@@ -156,7 +155,6 @@ export async function loadBookingContext(
       fullName: customer?.full_name ?? '',
       email: customer?.email ?? null,
       phone: customer?.phone ?? null,
-      locale: customer?.locale === 'en' ? 'en' : 'es',
     },
     business: {
       id: business.id,

@@ -1,11 +1,6 @@
 {
   "common": {
-    "brand": "Ressy",
-    "localeSwitcher": {
-      "label": "Change language",
-      "es": "Español",
-      "en": "English"
-    }
+    "brand": "Ressy"
   },
   "nav": {
     "product": "Product",
@@ -18,31 +13,91 @@
   "marketing": {
     "meta": {
       "title": "Ressy — A full calendar, zero no-shows",
-      "description": "Streamline your service business with Ressy: your own booking page, automatic WhatsApp reminders, and upfront deposits. Any timezone, any currency. Set up free in 10 minutes."
+      "description": "Run your service business with Ressy: your own booking page, automatic WhatsApp reminders and a calendar synced with Google. Set it up free in 10 minutes."
     },
     "nav": {
-      "features": "Features",
-      "pricing": "Pricing",
       "login": "Log in",
       "cta": "Start for free",
-      "menu": "Menu"
+      "menu": "Menu",
+      "sections": {
+        "how-it-works": "How it works",
+        "features": "Features",
+        "pricing": "Pricing",
+        "faq": "Questions"
+      },
+      "closeMenu": "Close menu"
     },
     "hero": {
-      "pill": "New · Booking page + reminders",
-      "title": "A full calendar. Zero no-shows.",
-      "subtitle": "Ressy gives your business its own booking page, automatic WhatsApp reminders, and upfront payments. Set up in 10 minutes, free.",
+      "title": "<line>A full calendar.</line> <line>Zero <nb>no-shows.</nb></line>",
+      "subtitle": "Ressy gives your business its own booking page, automatic WhatsApp reminders, and a calendar synced with Google. Set up in 10 minutes, free.",
       "cta": "Start for free",
-      "secondaryCta": "See it in action",
+      "secondaryCta": "See how it works",
       "micro": "No credit card · Free plan forever",
-      "cardTitle": "New booking",
-      "cardSub": "Today 10:30 · confirmed",
-      "imageAlt": "Ressy booking page shown on a phone",
-      "demoBusiness": "Bravo Barbershop",
-      "demoPickTime": "Pick a time",
-      "demoBook": "Book in 1 tap"
+      "agenda": {
+        "alt": "Example of a day's schedule in Ressy for three professionals. You can book the open times to try it out.",
+        "pick": "See the schedule for your trade",
+        "blocked": "Lunch",
+        "clients": [
+          "Josefa M.",
+          "Tomás V.",
+          "Antonia L.",
+          "Martín C.",
+          "Isidora F.",
+          "Benjamín R.",
+          "Catalina S.",
+          "Joaquín P.",
+          "Fernanda A.",
+          "Vicente O.",
+          "Amanda G.",
+          "Simón H.",
+          "Laura T.",
+          "Diego N."
+        ],
+        "verticals": {
+          "barber": {
+            "business": "Bravo Barbershop",
+            "staff": ["Matías", "Renato", "Paula"],
+            "services": ["Cut + beard", "Haircut", "Beard trim", "Color"]
+          },
+          "spa": {
+            "business": "Alerce Spa",
+            "staff": ["Daniela", "Rocío", "Elena"],
+            "services": ["Deep tissue massage", "Facial", "Manicure", "Hot stones"]
+          },
+          "clinic": {
+            "business": "Sur Dental Clinic",
+            "staff": ["Dr. Rivas", "Dr. Soto", "Dr. Pino"],
+            "services": ["Dental cleaning", "Check-up", "Assessment", "Root canal"]
+          },
+          "fitness": {
+            "business": "Fuerza Studio",
+            "staff": ["Nico", "Javiera", "Andrés"],
+            "services": ["Personal training", "Fitness assessment", "Mobility", "Duo session"]
+          },
+          "legal": {
+            "business": "Araya Law",
+            "staff": ["P. Araya", "L. Bustos", "C. Vera"],
+            "services": ["First consultation", "Contract review", "Follow-up", "Employment advice"]
+          },
+          "tattoo": {
+            "business": "Tinta Norte",
+            "staff": ["Gabo", "Maca", "Vicho"],
+            "services": ["Tattoo session", "Design", "Touch-up", "Piercing"]
+          }
+        },
+        "free": "Open",
+        "reserve": "Book",
+        "book": "Book {time} with {staff}",
+        "booked": "You booked {time} with {staff}.",
+        "you": "You",
+        "left": "{count, plural, =0 {Fully booked} one {# open time left} other {# open times left}}",
+        "hint": "Book an open time and watch it land in the schedule.",
+        "clientView": "What your client sees",
+        "pickTime": "Pick your time",
+        "confirmed": "Booking confirmed"
+      }
     },
     "trust": {
-      "label": "Built for every kind of service business",
       "verticals": {
         "barber": "Barbershop",
         "spa": "Spa",
@@ -53,55 +108,70 @@
       }
     },
     "pain": {
-      "eyebrow": "The problem",
       "title": "From WhatsApp chaos to a calendar that fills itself",
-      "beforeTag": "Before",
-      "afterTag": "With Ressy",
-      "confirmed": "Confirmed",
-      "chat": [
-        "Hi! any slots on Saturday?",
-        "Let me check and get back to you 🙏",
-        "Is the slot still open??",
-        "Can't make it after all 😅"
-      ],
-      "slots": [
+      "whatsapp": "On WhatsApp",
+      "ressy": "With Ressy",
+      "rows": [
         {
-          "time": "09:00",
-          "service": "Cut + beard",
-          "client": "Camila R."
+          "day": "Friday",
+          "time": "21:14",
+          "chat": "Hi! any slots on Saturday?",
+          "mine": false,
+          "ressy": "Sees the open times and books Saturday at 10:30."
         },
         {
-          "time": "10:30",
-          "service": "Color",
-          "client": "Diego S."
+          "day": "Friday",
+          "time": "23:40",
+          "chat": "Let me check and get back to you 🙏",
+          "mine": true,
+          "ressy": "Already has a confirmation. You were asleep."
         },
         {
-          "time": "12:00",
-          "service": "Haircut",
-          "client": "Valentina P."
+          "day": "Saturday",
+          "time": "08:30",
+          "chat": "Is the slot still open??",
+          "mine": false,
+          "ressy": "Gets a reminder two hours ahead."
+        },
+        {
+          "day": "Saturday",
+          "time": "10:25",
+          "chat": "Can't make it after all 😅",
+          "mine": false,
+          "ressy": "Cancelled with one tap from the reminder. The slot is already open for someone else."
         }
       ]
     },
     "how": {
-      "eyebrow": "How it works",
       "title": "Live in three steps",
       "steps": [
         {
           "title": "Create your page",
-          "body": "Your services, hours, and brand. Ready in minutes."
+          "body": "Your services, hours, and brand. Ready in minutes.",
+          "when": "Minute 1"
         },
         {
           "title": "Share your link",
-          "body": "On Instagram, WhatsApp, or a QR at your counter."
+          "body": "On Instagram, WhatsApp, or a QR at your counter.",
+          "when": "Minute 10"
         },
         {
           "title": "Get booked",
-          "body": "Automatic confirmations and reminders. You just show up."
+          "body": "Automatic confirmations and reminders. You just show up.",
+          "when": "That same night"
         }
-      ]
+      ],
+      "demo": {
+        "slug": "bravo-barbershop",
+        "handle": "@bravobarbershop",
+        "bio": "Cuts and beards. Book here:",
+        "notifTitle": "New booking",
+        "notifBody": "Antonia L. · Cut + beard · Sat 10:30",
+        "business": "Bravo Barbershop",
+        "services": ["Haircut", "Cut + beard", "Beard trim"]
+      }
     },
     "features": {
-      "eyebrow": "Features",
       "title": "Everything your business needs to get booked",
       "items": [
         {
@@ -109,8 +179,8 @@
           "body": "WhatsApp and email before every appointment. Goodbye no-shows."
         },
         {
-          "title": "Take deposits",
-          "body": "Secure every booking with an upfront payment."
+          "title": "Synced with Google Calendar",
+          "body": "Your bookings show up in Google, and whatever is already in Google blocks that time."
         },
         {
           "title": "Your page, your brand",
@@ -128,10 +198,22 @@
           "title": "Clear numbers",
           "body": "Revenue, occupancy, and top services at a glance."
         }
-      ]
+      ],
+      "demo": {
+        "reminderFrom": "Bravo Barbershop",
+        "reminder": "Reminder",
+        "reminderWhen": "Saturday, August 1, 10:30",
+        "reminderWhat": "Cut + beard · Matías",
+        "reminderCant": "Can't make it?",
+        "service": "Cut + beard",
+        "revenue": "Revenue this week",
+        "days": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+        "personal": "Dentist",
+        "bookedOn": "Booked on Ressy",
+        "free": "Open"
+      }
     },
     "pricing": {
-      "eyebrow": "Pricing",
       "title": "A plan for every stage",
       "monthly": "Monthly",
       "yearly": "Yearly · 2 months free",
@@ -159,7 +241,6 @@
             "1 professional",
             "Unlimited services & bookings",
             "WhatsApp (100/mo)",
-            "Deposit collection",
             "2-way Google Calendar"
           ]
         },
@@ -169,7 +250,6 @@
           "features": [
             "Up to 5 professionals",
             "WhatsApp (500/mo)",
-            "No-show policy & fees",
             "Advanced reports",
             "Per-professional permissions"
           ]
@@ -178,9 +258,9 @@
           "name": "Studio",
           "tagline": "For serious growth",
           "features": [
-            "Up to 15 professionals (+$2,900 CLP each extra)",
+            "Up to 15 professionals (+{seatPrice} each extra)",
             "WhatsApp (2,000/mo)",
-            "Custom domain & multi-location",
+            "Multi-location",
             "API & webhooks",
             "Advanced reports + CSV export"
           ]
@@ -188,28 +268,26 @@
       }
     },
     "testimonials": {
-      "eyebrow": "Real stories",
       "title": "Businesses already filling their calendar",
       "items": [
         {
           "quote": "I cut no-shows from 8 to 1 a week. The reminders alone pay for the plan.",
           "name": "Camila R.",
-          "role": "Barbershop · Santiago"
+          "role": "Barbershop"
         },
         {
           "quote": "My clients book at night from Instagram. I used to lose all those appointments.",
           "name": "Valentina P.",
-          "role": "Spa & nails · Mexico City"
+          "role": "Spa & nails"
         },
         {
           "quote": "It took me 10 minutes to set up. Seriously.",
           "name": "Diego S.",
-          "role": "Personal trainer · Bogotá"
+          "role": "Personal trainer"
         }
       ]
     },
     "faq": {
-      "eyebrow": "FAQ",
       "title": "Frequently asked questions",
       "items": [
         {
@@ -217,12 +295,12 @@
           "a": "No. They book as guests in a few taps — no sign-up, no downloads."
         },
         {
-          "q": "Can I charge deposits?",
-          "a": "Yes, via Stripe or Mercado Pago depending on your country. You set the amount or percentage."
+          "q": "How do my clients pay me?",
+          "a": "The way they do now, straight to you and in your currency. Ressy takes no commission on bookings."
         },
         {
           "q": "Does it work in my country?",
-          "a": "Yes: any timezone and currency. Ressy is worldwide from day one."
+          "a": "Yes, almost anywhere. You pick your timezone and the currency for your prices; the Ressy plan is billed in US dollars."
         },
         {
           "q": "Can I change plans anytime?",
@@ -239,37 +317,42 @@
       ]
     },
     "finalCta": {
-      "title": "Your next booking could come in today. Create your free page in 10 minutes.",
-      "cta": "Start for free"
+      "title": "Close up shop. Your page stays open.",
+      "cta": "Start for free",
+      "ruler": {
+        "closed": "It's {time}. If your shop has closed, your page is still taking bookings.",
+        "open": "It's {time}. While you work, your page keeps taking bookings.",
+        "shop": "Your shop",
+        "page": "Your booking page"
+      }
     },
     "footer": {
-      "tagline": "Bookings for service businesses",
+      "tagline": "Bookings for service businesses, wherever you are.",
       "product": "Product",
       "rights": "© {year} Ressy",
       "social": {
         "instagram": "Instagram",
         "x": "X",
         "linkedin": "LinkedIn"
-      }
+      },
+      "account": "Account",
+      "signup": "Create account",
+      "contact": "Contact"
     }
   },
   "booking": {
     "poweredBy": "Powered by",
-    "back": "Back",
     "secure": "Secure booking",
     "steps": {
       "service": "Service",
       "professional": "Professional",
       "datetime": "Date & time",
-      "details": "Your details",
-      "done": "Done"
+      "details": "Your details"
     },
     "summary": {
       "title": "Your booking",
       "total": "Total",
-      "depositToday": "Deposit today ({percent}%)",
-      "depositFixed": "Deposit today",
-      "restNote": "The rest is paid at the venue."
+      "empty": "Pick a service to get started."
     },
     "notFound": {
       "title": "Business not found",
@@ -278,27 +361,29 @@
     },
     "profile": {
       "chooseService": "Choose a service",
-      "subtitle": "What would you like to book today?",
       "noServices": "This business has no bookable services right now.",
-      "book": "Book",
-      "continue": "Continue",
       "minutes": "{count} min"
     },
     "staff": {
       "title": "Who would you like to see?",
       "any": "Any professional",
       "anyHint": "First available",
-      "serviceSummary": "{service} · {duration} min"
+      "location": "Location",
+      "allLocations": "All"
     },
     "datetime": {
       "title": "Pick a date and time",
-      "available": "Available times",
-      "none": "No times available this week.",
-      "nextWeek": "Next week",
-      "prevWeek": "Previous week",
-      "continue": "Continue",
-      "pickTime": "Pick a time",
-      "taken": "Taken"
+      "morning": "Morning",
+      "afternoon": "Afternoon",
+      "evening": "Evening",
+      "none": "No times left this month.",
+      "seeMonth": "See {month}",
+      "failed": "We couldn't load the times.",
+      "retry": "Try again",
+      "prevMonth": "Previous month",
+      "nextMonth": "Next month",
+      "dayLabel": "{date}, {count, plural, =0 {no times} one {# time available} other {# times available}}",
+      "continue": "Continue"
     },
     "details": {
       "title": "Your details",
@@ -309,13 +394,11 @@
       "phone": "Phone",
       "note": "Note (optional)",
       "notePlaceholder": "Anything the business should know?",
-      "summaryService": "{service} · {duration} min",
-      "deposit": "Deposit ({percent}%)",
-      "depositFixed": "Deposit",
-      "payToday": "You pay today",
-      "noDeposit": "No deposit required — pay at the venue.",
+      "payAtVenue": "You pay at the venue",
       "confirm": "Confirm booking",
-      "paymentPlaceholder": "Online payment is coming soon; for now the business collects the deposit directly."
+      "emailPlaceholder": "you@email.com",
+      "phonePlaceholder": "Include country code",
+      "addNote": "Add a note"
     },
     "errors": {
       "nameRequired": "Please enter your name.",
@@ -331,34 +414,11 @@
       "title": "Online booking paused",
       "body": "This business isn't taking online bookings right now. Please try again later or reach out to them directly."
     },
-    "paymentReturn": {
-      "success": {
-        "title": "Payment received!",
-        "body": "We're confirming your booking. As soon as the deposit clears, you'll get the confirmation by email or WhatsApp."
-      },
-      "pending": {
-        "title": "Payment in process",
-        "body": "Your payment is being processed. Once it clears, we'll confirm your booking and let you know."
-      },
-      "failure": {
-        "title": "Payment didn't go through",
-        "body": "Your time slot has been released. You can try booking again whenever you like."
-      },
-      "retry": "Book again",
-      "disclaimer": "The deposit is charged directly by the business to its own Mercado Pago account. The refund policy is the business's; Ressy only handles the scheduling."
-    },
     "confirm": {
       "title": "Booking confirmed!",
-      "pendingTitle": "Almost there!",
-      "body": "We sent the details to your email and a WhatsApp reminder.",
-      "pendingBody": "Your spot is held. Complete the deposit to confirm it.",
-      "service": "Service",
-      "professional": "Professional",
-      "date": "Date",
-      "time": "Time",
+      "body": "We've sent you the details and we'll remind you before your appointment.",
       "addToCalendar": "Add to calendar",
-      "manage": "Reschedule or cancel",
-      "bookAnother": "Book another"
+      "manage": "Reschedule or cancel"
     },
     "manage": {
       "title": "Manage your booking",
@@ -383,8 +443,12 @@
         "cancelled_by_business": "Cancelled by the business",
         "no_show": "No-show",
         "payment_expired": "Payment not completed"
-      }
-    }
+      },
+      "currentTime": "Your current time: {when}.",
+      "keepTime": "Keep my current time"
+    },
+    "change": "Change",
+    "changeStep": "Change: {step}"
   },
   "auth": {
     "title": "Sign in to Ressy",
@@ -487,7 +551,6 @@
       "logo": "Logo",
       "uploadLogo": "Upload logo",
       "accent": "Brand color",
-      "language": "Page language",
       "preview": "Live preview",
       "yourBusiness": "Your business",
       "errors": {
@@ -595,17 +658,6 @@
         "professional": "Professional",
         "duration": "{count} min",
         "note": "Client note",
-        "deposit": "Deposit",
-        "refund": "Refund deposit",
-        "refundNote": "The refund runs on your Mercado Pago account. The refund policy is yours; Ressy is not part of the transaction.",
-        "paymentStatus": {
-          "paid": "Paid",
-          "refunded": "Refunded",
-          "pending": "Pending",
-          "failed": "Failed",
-          "authorized": "Authorized",
-          "cancelled": "Cancelled"
-        },
         "history": "History",
         "visits": "visits",
         "noShows": "no-shows",
@@ -682,7 +734,6 @@
         "invalidRange": "The end time must be after the start.",
         "notAuthorized": "You don't have permission to do that.",
         "atCapacity": "You hit the Free plan's 25 bookings this month. Upgrade to Solo (or higher) for unlimited bookings.",
-        "refundFailed": "Couldn't process the refund. Check your Mercado Pago connection and try again.",
         "generic": "Something went wrong. Please try again."
       }
     },
@@ -700,7 +751,6 @@
       "noUpcoming": "Nothing else on the books today.",
       "alerts": "Needs attention",
       "allGood": "All caught up — nothing needs you right now.",
-      "pendingPayment": "{count, plural, one {# booking pending payment} other {# bookings pending payment}}",
       "recentNoShows": "{count, plural, one {# recent no-show} other {# recent no-shows}}",
       "reviewInCalendar": "Review in calendar"
     },
@@ -777,14 +827,6 @@
         "priceHint": "In {currency}.",
         "bufferBefore": "Buffer before (min)",
         "bufferAfter": "Buffer after (min)",
-        "deposit": "Deposit",
-        "depositInherit": "Use business default",
-        "depositNone": "No deposit",
-        "depositPercent": "Percentage of price",
-        "depositFixed": "Fixed amount",
-        "depositPercentValue": "% of price",
-        "depositFixedValue": "Amount",
-        "depositHint": "Overrides the global deposit for this service only.",
         "staff": "Who performs it",
         "active": "Bookable"
       },
@@ -804,10 +846,11 @@
         "durationRequired": "Duration must be at least 5 minutes.",
         "priceInvalid": "Enter a valid price.",
         "staffRequired": "Assign at least one professional.",
-        "planLimitServices": "The Free plan allows up to 3 services. Upgrade to Solo for unlimited services.",
-        "depositPlan": "Deposits are available from the Solo plan. Upgrade to take them.",
-        "depositNoMp": "Connect your Mercado Pago account (Settings → Payments) before taking deposits.",
+        "planLimitServices": "You've hit your plan's active-service limit. Hide another one or upgrade.",
         "generic": "Something went wrong. Please try again."
+      },
+      "limit": {
+        "usage": "{used} of {limit} services"
       }
     },
     "team": {
@@ -823,9 +866,7 @@
         "body": "Add the professionals who take bookings."
       },
       "limit": {
-        "reached": "You've reached your plan's limit of {limit}. Upgrade to add more.",
-        "usage": "{used} of {limit} pros",
-        "upgrade": "Upgrade plan"
+        "usage": "{used} of {limit} pros"
       },
       "form": {
         "createTitle": "New professional",
@@ -837,7 +878,9 @@
         "permissions": "Permissions",
         "canViewAll": "Can see the whole business calendar",
         "canViewAllHint": "Off = they only see their own bookings, in the app and via the API.",
-        "services": "Services they perform"
+        "services": "Services they perform",
+        "location": "Location",
+        "mainLocation": "Main location"
       },
       "confirm": {
         "removeTitle": "Remove this professional?",
@@ -851,8 +894,17 @@
       },
       "errors": {
         "nameRequired": "Enter a name.",
-        "planLimit": "Your plan doesn't allow more professionals.",
-        "generic": "Something went wrong. Please try again."
+        "planLimit": "Your plan doesn't allow more professionals. Upgrade to add more.",
+        "generic": "Something went wrong. Please try again.",
+        "permissionsPlan": "Per-professional permissions are available from the Team plan."
+      },
+      "google": {
+        "connect": "Connect Google",
+        "connected": "Google Calendar connected",
+        "disconnect": "Disconnect",
+        "disconnected": "Calendar disconnected.",
+        "reconnect": "Reconnect your calendar",
+        "error": "Something went wrong. Please try again."
       }
     },
     "settings": {
@@ -864,7 +916,7 @@
         "page": "Booking page",
         "notifications": "Notifications",
         "plan": "Plan",
-        "payments": "Payments"
+        "api": "API"
       },
       "notifications": {
         "clientTitle": "To your clients",
@@ -908,13 +960,6 @@
         "minLeadHint": "How soon before a slot clients can still book it.",
         "maxAdvance": "Booking horizon (days)",
         "cancelWindow": "Free cancellation until (hours before)",
-        "deposit": "Deposit",
-        "depositNone": "No deposit",
-        "depositPercent": "Percentage",
-        "depositFixed": "Fixed amount",
-        "depositPercentValue": "Percent (%)",
-        "depositFixedValue": "Amount",
-        "noShowFee": "No-show fee",
         "engineNote": "These feed the availability engine — changes show on your booking page right away."
       },
       "page": {
@@ -925,7 +970,6 @@
         "slugTaken": "Taken",
         "logo": "Logo",
         "accent": "Brand color",
-        "language": "Page language",
         "openPage": "Open my page",
         "published": "Page published"
       },
@@ -969,37 +1013,29 @@
           "cancelled": "Your plan will be cancelled at the end of the period.",
           "renewsOn": "Renews on {date}",
           "cancelsOn": "Cancels on {date} · then Free",
-          "unavailable": "Online plan changes aren't available for your currency yet — we'll reach out to help.",
+          "unavailable": "Plans can't be changed online right now. Write to hola@getressy.com and we'll do it with you.",
           "redirecting": "Redirecting to checkout…",
           "error": "Couldn't start the change. Please try again.",
-          "returnPending": "We're confirming your payment — your plan updates in a moment."
-        }
-      },
-      "payments": {
-        "intro": "Connect your Mercado Pago account to take deposits. The money goes straight to your account — Ressy takes no commission and holds no funds.",
-        "mpSubtitle": "Take deposits into your own account (Chile · CLP)",
-        "status": {
-          "connected": "Connected",
-          "disconnected": "Disconnected",
-          "error": "Needs attention"
+          "returnPending": "We're confirming your payment — your plan updates in a moment.",
+          "changeConfirm": "Switch to {plan}? The change is immediate, and the difference for the current period is charged or credited.",
+          "changed": "Done, your plan is updated.",
+          "usdNote": "Prices in US dollars. If taxes apply in your country, you'll see them before paying."
         },
-        "connect": "Connect Mercado Pago",
-        "reconnect": "Reconnect",
-        "disconnect": "Disconnect",
-        "disconnected": "Account disconnected.",
-        "error": "Something went wrong. Please try again.",
-        "needPaidPlan": "Deposits are available from the Solo plan. Upgrade to take them.",
-        "alertDisconnected": "Your Mercado Pago account is disconnected and you have deposits configured: you won't be able to charge until you reconnect it.",
-        "depositsTitle": "Deposits collected",
-        "depositsNote": "These amounts are in your Mercado Pago account, not in Ressy.",
-        "noDeposits": "You haven't collected any deposits yet.",
-        "paymentStatus": {
-          "paid": "Paid",
-          "refunded": "Refunded",
-          "pending": "Pending",
-          "failed": "Failed",
-          "authorized": "Authorized",
-          "cancelled": "Cancelled"
+        "seats": {
+          "title": "Additional professionals",
+          "subtitle": "Your plan includes {base}. Add as many as you need for {price} each per month.",
+          "add": "Add a seat",
+          "remove": "Remove a seat",
+          "capacity": "Up to {total} professionals",
+          "totalMonthly": "{amount} per month",
+          "totalYearly": "{amount} per year",
+          "save": "Save changes",
+          "cancel": "Discard",
+          "nextCycleNote": "Active right away; the difference is added to your next charge.",
+          "saved": "Done — your seats are updated.",
+          "belowUsage": "You already have more active professionals than that. Deactivate someone first.",
+          "error": "We couldn't update your seats. Please try again.",
+          "subtitleYearly": "Your plan includes {base}. Add as many as you need for {price} each per year."
         }
       },
       "toast": {
@@ -1009,9 +1045,59 @@
         "nameRequired": "Enter your business name.",
         "slugTaken": "That link is already taken.",
         "slugFormat": "Use only lowercase letters, numbers and hyphens.",
-        "depositPlan": "Deposits are available from the Solo plan. Upgrade to take them.",
-        "depositNoMp": "Connect your Mercado Pago account (Payments tab) before enabling deposits.",
         "generic": "Something went wrong. Please try again."
+      },
+      "api": {
+        "title": "API & webhooks",
+        "subtitle": "Connect Ressy with your other systems.",
+        "copyNow": "Copy it now — for security we won't show it again.",
+        "copied": "Copied.",
+        "dismiss": "I've copied it",
+        "keys": {
+          "title": "API keys",
+          "subtitle": "Use them in the Authorization: Bearer header to read your bookings.",
+          "name": "Key name",
+          "namePlaceholder": "My ERP integration",
+          "create": "Create key",
+          "created": "Your API key",
+          "revoke": "Revoke key",
+          "used": "In use",
+          "unused": "Unused"
+        },
+        "hooks": {
+          "title": "Webhooks",
+          "subtitle": "We notify you over HTTPS when something happens with your bookings. Every delivery is signed.",
+          "url": "Destination URL",
+          "create": "Add webhook",
+          "created": "Your webhook secret",
+          "delete": "Delete webhook"
+        },
+        "errors": {
+          "apiPlan": "The API is available on the Studio plan.",
+          "nameRequired": "Give the key a name.",
+          "urlHttps": "The URL must start with https://",
+          "eventsRequired": "Pick at least one event.",
+          "generic": "Something went wrong. Please try again."
+        }
+      },
+      "locations": {
+        "title": "Locations",
+        "subtitle": "If you have more than one branch, create them here and assign each professional from Team.",
+        "name": "Name",
+        "namePlaceholder": "Downtown branch",
+        "address": "Address",
+        "noAddress": "No address",
+        "add": "Add",
+        "active": "Active",
+        "hidden": "Hidden",
+        "staffCount": "{count, plural, =0 {no professionals} one {# professional} other {# professionals}}",
+        "saved": "Done.",
+        "errors": {
+          "locationPlan": "Locations are available on the Studio plan.",
+          "nameRequired": "Give the location a name.",
+          "notAuthorized": "You don't have permission to do that.",
+          "generic": "Something went wrong. Please try again."
+        }
       }
     },
     "reports": {
@@ -1062,7 +1148,16 @@
       "title": "Account suspended",
       "body": "The Ressy team suspended this account, so your booking page is offline and no new bookings can be taken.",
       "reason": "Reason",
-      "contact": "Get in touch so we can sort it out:"
+      "contact": "Get in touch so we can sort it out:",
+      "signOut": "Sign out"
+    },
+    "planLimit": {
+      "reachedWithPlan": "You've reached your plan's limit of {limit}. Upgrade to {plan} to keep growing.",
+      "reached": "You've reached your plan's limit of {limit}.",
+      "upgradeTo": "Upgrade to {plan}",
+      "upgrade": "Upgrade plan",
+      "featureFrom": "Available from the {plan} plan.",
+      "seePlans": "See plans"
     }
   },
   "styleguide": {
@@ -1104,13 +1199,38 @@
       "title": "Haircut & beard",
       "duration": "45 min",
       "price": "$24.00",
-      "body": "Cards are the base unit of the product: border at rest, shadow only on elevation."
+      "body": "Cards are for things you pick or set apart: a border at rest, a stronger one on hover."
     },
     "badges": {
       "confirmed": "Confirmed",
       "pending": "Pending payment",
       "cancelled": "Cancelled",
       "completed": "Completed"
+    }
+  },
+  "checkout": {
+    "plans": "See plans",
+    "retry": "Try again",
+    "later": "Continue with the free trial",
+    "missing": {
+      "title": "We couldn't find this payment",
+      "body": "The link is incomplete or has expired. Choose your plan again to get a new one."
+    },
+    "open": {
+      "title": "Opening the payment",
+      "body": "It's processed by Paddle, our payment provider. If it doesn't appear in a few seconds, reload the page."
+    },
+    "closed": {
+      "title": "The payment wasn't finished",
+      "body": "You weren't charged. You can pick it up whenever you like."
+    },
+    "completed": {
+      "title": "Payment received",
+      "body": "Taking you back to Ressy."
+    },
+    "failed": {
+      "title": "We couldn't open the payment",
+      "body": "It may be your connection or an ad blocker. You weren't charged."
     }
   }
 }

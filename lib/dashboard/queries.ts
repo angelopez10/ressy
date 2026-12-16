@@ -79,7 +79,7 @@ export async function getAgenda(
 
   const { data: bizRow } = await db
     .from('businesses')
-    .select('id, slug, name, timezone, currency, booking_locale')
+    .select('id, slug, name, timezone, currency')
     .eq('id', businessId)
     .single();
   if (!bizRow) return null;
@@ -173,7 +173,6 @@ export async function getAgenda(
       name: bizRow.name,
       timezone,
       currency: bizRow.currency,
-      bookingLocale: bizRow.booking_locale === 'en' ? 'en' : 'es',
     },
     view,
     anchorDate: anchorToDateString(anchor),

@@ -80,7 +80,7 @@ export async function saveBasics(raw: unknown): Promise<Result<{ businessId: str
     p_category: input.category,
     p_timezone: input.timezone,
     p_currency: input.currency,
-    p_booking_locale: 'es',
+    p_booking_locale: 'en',
     p_owner_name: input.ownerName,
   });
   if (error || !businessId) return { ok: false, error: 'saveFailed' };
@@ -192,11 +192,14 @@ export async function checkSlug(slug: string, businessId: string): Promise<{ ava
 }
 
 /**
- * Guarda la página (slug/color/idioma) SIN publicar: la publicación es el paso
+ * Guarda la página (slug/color) SIN publicar: la publicación es el paso
  * final tras elegir plan (paso 5). El índice único de slug enforce la unicidad
  * aunque no esté publicado, así que reservar el slug acá es seguro.
  */
-export async function savePage(businessId: string, raw: unknown): Promise<Result<{ slug: string }>> {
+export async function savePage(
+  businessId: string,
+  raw: unknown,
+): Promise<Result<{ slug: string }>> {
   const parsed = pageStepSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'invalid' };
   const input = parsed.data;
@@ -215,7 +218,6 @@ export async function savePage(businessId: string, raw: unknown): Promise<Result
     .update({
       slug: input.slug,
       accent_color: input.accentColor,
-      booking_locale: input.bookingLocale,
     })
     .eq('id', businessId);
 

@@ -2,7 +2,7 @@ import Image from 'next/image';
 import { cn } from '@/lib/utils';
 
 /**
- * Logo circular + wordmark "ressy". Se usa en el navbar y el footer de la landing.
+ * Logo circular + wordmark "ressy", en el color de texto de donde se ponga. Se usa en el navbar y el footer de la landing.
  * `size` controla el diámetro del logo; el texto escala con él.
  */
 export function Wordmark({ size = 34, className }: { size?: number; className?: string }) {
@@ -16,10 +16,7 @@ export function Wordmark({ size = 34, className }: { size?: number; className?: 
         className="rounded-full"
         priority
       />
-      <span
-        className="text-ink font-extrabold tracking-tight"
-        style={{ fontSize: Math.round(size * 0.58) }}
-      >
+      <span className="font-extrabold tracking-tight" style={{ fontSize: Math.round(size * 0.58) }}>
         ressy
       </span>
     </span>

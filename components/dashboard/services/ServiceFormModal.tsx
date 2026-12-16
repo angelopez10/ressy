@@ -5,8 +5,8 @@ import { useTranslations } from 'next-intl';
 import { Modal, ModalHeader } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { MoneyInput } from '@/components/ui/MoneyInput';
 import { Textarea } from '@/components/ui/Textarea';
-import { Select } from '@/components/ui/Select';
 import { Switch } from '@/components/ui/Switch';
 import { saveService } from '@/lib/dashboard/services.actions';
 import type { ServiceDTO, StaffOption } from '@/lib/dashboard/services';
@@ -37,21 +37,11 @@ export function ServiceFormModal({
   const [name, setName] = useState(service?.name ?? '');
   const [description, setDescription] = useState(service?.description ?? '');
   const [durationMin, setDurationMin] = useState(String(service?.durationMin ?? 30));
-  const [priceAmount, setPriceAmount] = useState(String(service?.priceAmount ?? 0));
+  const [priceAmount, setPriceAmount] = useState(service?.priceAmount ?? 0);
   const [bufferBefore, setBufferBefore] = useState(String(service?.bufferBeforeMin ?? 0));
   const [bufferAfter, setBufferAfter] = useState(String(service?.bufferAfterMin ?? 0));
   const [isActive, setIsActive] = useState(service?.isActive ?? true);
   const [staffIds, setStaffIds] = useState<string[]>(service?.staffIds ?? staff.map((s) => s.id));
-  const [depositOverride, setDepositOverride] = useState(service?.depositOverride ?? 'inherit');
-  const [depositValue, setDepositValue] = useState(
-    String(
-      service?.depositOverride === 'percent'
-        ? (service.depositPercent ?? 30)
-        : service?.depositOverride === 'fixed'
-          ? (service.depositAmount ?? 0)
-          : 30,
-    ),
-  );
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -72,9 +62,6 @@ export function ServiceFormModal({
       bufferAfterMin: bufferAfter,
       isActive,
       staffIds,
-      depositOverride,
-      depositPercent: depositOverride === 'percent' ? Number(depositValue) : null,
-      depositAmount: depositOverride === 'fixed' ? Number(depositValue) : null,
     });
     setLoading(false);
     if (res.ok) onSaved(!service);
@@ -82,62 +69,72 @@ export function ServiceFormModal({
   }
 
   return (
-    <Modal open onClose={onClose} side={isMobile ? 'bottom' : 'center'} label={service ? t('form.editTitle') : t('form.createTitle')}>
-      <ModalHeader title={service ? t('form.editTitle') : t('form.createTitle')} onClose={onClose} closeLabel={tc('close')} />
+    <Modal
+      open
+      onClose={onClose}
+      side={isMobile ? 'bottom' : 'center'}
+      label={service ? t('form.editTitle') : t('form.createTitle')}
+    >
+      <ModalHeader
+        title={service ? t('form.editTitle') : t('form.createTitle')}
+        onClose={onClose}
+        closeLabel={tc('close')}
+      />
       <div className="flex flex-col gap-4 overflow-y-auto p-5">
         <label className={field}>
           <span className={label}>{t('form.name')}</span>
-          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t('form.namePlaceholder')} />
+          <Input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder={t('form.namePlaceholder')}
+          />
         </label>
         <label className={field}>
           <span className={label}>{t('form.description')}</span>
-          <Textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t('form.descriptionPlaceholder')} />
+          <Textarea
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder={t('form.descriptionPlaceholder')}
+          />
         </label>
         <div className="grid grid-cols-2 gap-3">
           <label className={field}>
             <span className={label}>{t('form.duration')}</span>
-            <Input type="number" min={5} step={5} value={durationMin} onChange={(e) => setDurationMin(e.target.value)} />
+            <Input
+              type="number"
+              min={5}
+              step={5}
+              value={durationMin}
+              onChange={(e) => setDurationMin(e.target.value)}
+            />
           </label>
           <label className={field}>
             <span className={label}>{t('form.price')}</span>
-            <Input type="number" min={0} value={priceAmount} onChange={(e) => setPriceAmount(e.target.value)} />
+            <MoneyInput amount={priceAmount} currency={currency} onAmountChange={setPriceAmount} />
             <span className="text-ink-tertiary text-xs">{t('form.priceHint', { currency })}</span>
           </label>
         </div>
         <div className="grid grid-cols-2 gap-3">
           <label className={field}>
             <span className={label}>{t('form.bufferBefore')}</span>
-            <Input type="number" min={0} step={5} value={bufferBefore} onChange={(e) => setBufferBefore(e.target.value)} />
+            <Input
+              type="number"
+              min={0}
+              step={5}
+              value={bufferBefore}
+              onChange={(e) => setBufferBefore(e.target.value)}
+            />
           </label>
           <label className={field}>
             <span className={label}>{t('form.bufferAfter')}</span>
-            <Input type="number" min={0} step={5} value={bufferAfter} onChange={(e) => setBufferAfter(e.target.value)} />
+            <Input
+              type="number"
+              min={0}
+              step={5}
+              value={bufferAfter}
+              onChange={(e) => setBufferAfter(e.target.value)}
+            />
           </label>
-        </div>
-
-        {/* Anticipo por servicio: pisa el default del negocio (migración 14). */}
-        <div className="grid grid-cols-2 gap-3">
-          <label className={field}>
-            <span className={label}>{t('form.deposit')}</span>
-            <Select
-              value={depositOverride}
-              onChange={(e) => setDepositOverride(e.target.value as ServiceDTO['depositOverride'])}
-            >
-              <option value="inherit">{t('form.depositInherit')}</option>
-              <option value="none">{t('form.depositNone')}</option>
-              <option value="percent">{t('form.depositPercent')}</option>
-              <option value="fixed">{t('form.depositFixed')}</option>
-            </Select>
-            <span className="text-ink-tertiary text-xs">{t('form.depositHint')}</span>
-          </label>
-          {(depositOverride === 'percent' || depositOverride === 'fixed') && (
-            <label className={field}>
-              <span className={label}>
-                {depositOverride === 'percent' ? t('form.depositPercentValue') : `${t('form.depositFixedValue')} (${currency})`}
-              </span>
-              <Input type="number" min={0} value={depositValue} onChange={(e) => setDepositValue(e.target.value)} />
-            </label>
-          )}
         </div>
 
         {staff.length > 0 && (
@@ -154,7 +151,9 @@ export function ServiceFormModal({
                     aria-pressed={on}
                     className={cn(
                       'rounded-full border px-3 py-1.5 text-sm font-medium transition-colors',
-                      on ? 'border-accent bg-accent-soft text-accent' : 'border-border text-ink-secondary',
+                      on
+                        ? 'border-accent bg-accent-soft text-accent'
+                        : 'border-border text-ink-secondary',
                     )}
                   >
                     {s.name}
@@ -165,7 +164,7 @@ export function ServiceFormModal({
           </div>
         )}
 
-        <label className="border-border flex items-center justify-between rounded-input border px-4 py-3">
+        <label className="border-border rounded-input flex items-center justify-between border px-4 py-3">
           <span className="text-ink text-sm font-medium">{t('form.active')}</span>
           <Switch checked={isActive} onChange={setIsActive} label={t('form.active')} />
         </label>
@@ -181,6 +180,6 @@ export function ServiceFormModal({
 }
 
 function errKey(e: string): string {
-  const known = ['nameRequired', 'durationRequired', 'priceInvalid', 'staffRequired', 'depositPlan', 'depositNoMp'];
+  const known = ['nameRequired', 'durationRequired', 'priceInvalid', 'staffRequired'];
   return known.includes(e) ? e : 'generic';
 }

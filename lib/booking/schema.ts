@@ -9,8 +9,6 @@
 
 import { z } from 'zod';
 
-export const localeSchema = z.enum(['es', 'en']);
-
 export const bookingSourceSchema = z.enum(['link', 'qr', 'instagram', 'manual', 'other']);
 
 // `z.guid` valida la forma 8-4-4-4-12 sin exigir los bits de versión/variante de
@@ -58,7 +56,6 @@ export const createBookingInputSchema = z.object({
   /** Instante UTC del inicio del servicio (ISO 8601). */
   startsAt: isoDateTime(),
   guest: guestDetailsSchema,
-  locale: localeSchema,
   source: bookingSourceSchema,
 });
 
@@ -69,6 +66,8 @@ export const slotsInputSchema = z.object({
   businessId: uuid(),
   serviceId: uuid(),
   staffMemberId: uuid().nullable(),
+  /** Sucursal elegida (multi-sucursal). null = negocio de una sola sede. */
+  locationId: uuid().nullable().optional(),
   /** Límites UTC del rango a calcular (ISO 8601). */
   fromIso: isoDateTime(),
   toIso: isoDateTime(),

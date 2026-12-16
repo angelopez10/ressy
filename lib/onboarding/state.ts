@@ -27,7 +27,6 @@ export interface OnboardingDraft {
   page: {
     slug: string;
     accentColor: string;
-    bookingLocale: 'es' | 'en';
     logoUrl: string | null;
   } | null;
   isPublished: boolean;
@@ -57,7 +56,7 @@ export async function loadOnboardingDraft(): Promise<OnboardingDraft> {
   const { data: business } = await db
     .from('businesses')
     .select(
-      'id, name, category, timezone, currency, slug, accent_color, logo_url, booking_locale, is_published',
+      'id, name, category, timezone, currency, slug, accent_color, logo_url, is_published',
     )
     .order('created_at', { ascending: true })
     .limit(1)
@@ -139,7 +138,6 @@ export async function loadOnboardingDraft(): Promise<OnboardingDraft> {
     page: {
       slug: business.slug,
       accentColor: business.accent_color ?? '#348D83',
-      bookingLocale: business.booking_locale === 'en' ? 'en' : 'es',
       logoUrl: business.logo_url,
     },
     isPublished: business.is_published,

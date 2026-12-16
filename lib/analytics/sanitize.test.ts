@@ -38,12 +38,12 @@ describe('sanitize — el único filtro anti-PII', () => {
 
   it('ignora undefined/null sin romper', () => {
     expect(sanitize(undefined)).toEqual({});
-    expect(sanitize({ plan: undefined, locale: null as unknown as undefined })).toEqual({});
+    expect(sanitize({ plan: undefined, country: null as unknown as undefined })).toEqual({});
   });
 
   it('conserva primitivos permitidos tal cual', () => {
-    const out = sanitize({ business_id: 'b', step: 3, with_deposit: true, plan: 'solo' });
-    expect(out).toEqual({ business_id: 'b', step: 3, with_deposit: true, plan: 'solo' });
+    const out = sanitize({ business_id: 'b', step: 3, plan: 'solo' });
+    expect(out).toEqual({ business_id: 'b', step: 3, plan: 'solo' });
   });
 });
 
@@ -57,7 +57,7 @@ describe('catálogo ⊆ allowlist — ningún evento puede llevar una key no per
     onboarding_completed: {},
     booking_link_shared: { channel: 'copy' },
     first_booking_received: {},
-    booking_created: { origin: 'link', with_deposit: false },
+    booking_created: { origin: 'link' },
     booking_completed: {},
     booking_no_show: {},
     booking_cancelled: { by: 'client' },
@@ -66,7 +66,7 @@ describe('catálogo ⊆ allowlist — ningún evento puede llevar una key no per
     service_selected: {},
     slot_selected: {},
     booking_form_started: {},
-    booking_confirmed: { with_deposit: true },
+    booking_confirmed: {},
     reminder_sent: { channel: 'email', kind: '24h' },
     reminder_failed: { channel: 'whatsapp', reason: 'delivery_error' },
     trial_started: {},
@@ -92,6 +92,6 @@ describe('catálogo ⊆ allowlist — ningún evento puede llevar una key no per
   });
 
   it('las props comunes también son allowlist', () => {
-    expect(isSanitized({ business_id: 'b', plan: 'free', locale: 'es', country: 'CL' })).toBe(true);
+    expect(isSanitized({ business_id: 'b', plan: 'free', country: 'CL' })).toBe(true);
   });
 });

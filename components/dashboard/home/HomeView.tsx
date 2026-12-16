@@ -3,7 +3,6 @@ import { DateTime } from 'luxon';
 import { CalendarCheck, DollarSign, PieChart, UserPlus, AlertTriangle, ArrowRight } from 'lucide-react';
 import { Link } from '@/lib/i18n/navigation';
 import { Card } from '@/components/ui/Card';
-import { Badge } from '@/components/ui/Badge';
 import { StatCard } from '@/components/dashboard/StatCard';
 import { formatMoney } from '@/lib/db/mappers';
 import type { HomeData } from '@/lib/dashboard/home';
@@ -30,7 +29,7 @@ export function HomeView({
   const today = DateTime.now().setZone(timezone).setLocale(locale).toFormat("cccc d 'de' LLLL");
   const calendarDay = DateTime.now().setZone(timezone).toISODate();
 
-  const hasAlerts = data.pendingPayment > 0 || data.recentNoShows > 0;
+  const hasAlerts = data.recentNoShows > 0;
 
   return (
     <div className="flex flex-col gap-6">
@@ -84,7 +83,6 @@ export function HomeView({
                           {b.serviceName}
                         </span>
                       </span>
-                      {b.status === 'pending_payment' && <Badge tone="accent">$</Badge>}
                     </Link>
                   </li>
                 );
@@ -100,13 +98,6 @@ export function HomeView({
             <p className="text-ink-secondary py-8 text-center text-sm">{t('allGood')}</p>
           ) : (
             <div className="flex flex-col gap-3">
-              {data.pendingPayment > 0 && (
-                <AlertRow
-                  tone="accent"
-                  text={t('pendingPayment', { count: data.pendingPayment })}
-                  href={`/dashboard/calendar?view=day&date=${calendarDay}`}
-                />
-              )}
               {data.recentNoShows > 0 && (
                 <AlertRow
                   tone="warning"

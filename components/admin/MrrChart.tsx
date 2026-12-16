@@ -13,9 +13,9 @@ export function MrrChart({ points }: { points: MrrPoint[] }) {
   if (points.length < 2) {
     return (
       <div className="text-ink-tertiary flex h-[200px] flex-col items-center justify-center gap-1 text-center">
-        <p className="text-[13px] font-semibold">Todavía no hay historia de MRR</p>
+        <p className="text-[13px] font-semibold">No MRR history yet</p>
         <p className="text-[12px]">
-          El snapshot diario empieza a acumular desde hoy. En unos días esto es una curva.
+          The daily snapshot starts building up today. In a few days this will be a curve.
         </p>
       </div>
     );
@@ -35,14 +35,16 @@ export function MrrChart({ points }: { points: MrrPoint[] }) {
     return [x, y] as const;
   });
 
-  const line = coords.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
+  const line = coords
+    .map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`)
+    .join(' ');
   const area = `${line} L ${coords.at(-1)![0].toFixed(1)} ${H} L 0 ${H} Z`;
   const [lastX, lastY] = coords.at(-1)!;
 
   // Etiquetas espaciadas: como mucho 6, para que no se pisen.
   const labelEvery = Math.max(1, Math.ceil(points.length / 6));
   const labels = points.filter((_, i) => i % labelEvery === 0);
-  const monthFmt = new Intl.DateTimeFormat('es', { month: 'short' });
+  const monthFmt = new Intl.DateTimeFormat('en', { month: 'short' });
 
   return (
     <div>
@@ -50,7 +52,7 @@ export function MrrChart({ points }: { points: MrrPoint[] }) {
         viewBox={`0 0 ${W} ${H}`}
         className="block h-auto w-full overflow-visible"
         role="img"
-        aria-label={`MRR: de ${usd(values[0]!)} a ${usd(values.at(-1)!)}`}
+        aria-label={`MRR: from ${usd(values[0]!)} to ${usd(values.at(-1)!)}`}
       >
         <defs>
           <linearGradient id="mrr-fill" x1="0" y1="0" x2="0" y2="1">
@@ -70,7 +72,14 @@ export function MrrChart({ points }: { points: MrrPoint[] }) {
           strokeLinejoin="round"
           strokeLinecap="round"
         />
-        <circle cx={lastX} cy={lastY} r="4.5" fill="var(--color-accent)" stroke="#fff" strokeWidth="2" />
+        <circle
+          cx={lastX}
+          cy={lastY}
+          r="4.5"
+          fill="var(--color-accent)"
+          stroke="#fff"
+          strokeWidth="2"
+        />
       </svg>
       <div className="text-ink-tertiary mt-1.5 flex justify-between text-[11px]">
         {labels.map((p) => (

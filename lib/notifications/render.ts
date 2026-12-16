@@ -2,8 +2,7 @@ import 'server-only';
 
 /**
  * Construye el `NotificationMessage` para un (tipo, canal, reserva). Toda hora se
- * formatea con Luxon en la TZ DEL NEGOCIO y en el idioma del CLIENTE (CLAUDE.md
- * §3/§6), con label de zona para que se entienda desde cualquier lugar.
+ * formatea con Luxon en la TZ DEL NEGOCIO (CLAUDE.md §3), con label de zona para que se entienda desde cualquier lugar.
  */
 
 import * as React from 'react';
@@ -14,35 +13,34 @@ import { ClientBookingEmail } from '@/emails/ClientBookingEmail';
 import { BusinessNotificationEmail } from '@/emails/BusinessNotificationEmail';
 import { DailySummaryEmail } from '@/emails/DailySummaryEmail';
 import type { StatusTone } from '@/emails/EmailLayout';
-import { copy, type NotifLocale } from './copy';
+import { copy as c } from './copy';
 import { getAppUrl } from './env';
 import type { AgendaItem, BookingNotifCtx } from './data';
 import type { Channel, NotificationMessage, NotificationType } from './types';
 
 const DEFAULT_ACCENT = '#348D83';
 
-function fmtWhen(date: Date, tz: string, locale: NotifLocale): string {
+function fmtWhen(date: Date, tz: string): string {
   return DateTime.fromJSDate(date, { zone: tz })
-    .setLocale(locale)
+    .setLocale('en')
     .toLocaleString(DateTime.DATETIME_MED_WITH_WEEKDAY);
 }
 
-function fmtTime(date: Date, tz: string, locale: NotifLocale): string {
-  return DateTime.fromJSDate(date, { zone: tz }).setLocale(locale).toFormat('HH:mm');
+function fmtTime(date: Date, tz: string): string {
+  return DateTime.fromJSDate(date, { zone: tz }).setLocale('en').toFormat('HH:mm');
 }
 
-function manageUrl(ctx: BookingNotifCtx, locale: NotifLocale): string {
-  return `${getAppUrl()}/${locale}/${ctx.business.slug}/manage/${ctx.booking.managementToken}`;
+function manageUrl(ctx: BookingNotifCtx): string {
+  return `${getAppUrl()}/${ctx.business.slug}/manage/${ctx.booking.managementToken}`;
 }
-function bookingUrl(ctx: BookingNotifCtx, locale: NotifLocale): string {
-  return `${getAppUrl()}/${locale}/${ctx.business.slug}`;
+function bookingUrl(ctx: BookingNotifCtx): string {
+  return `${getAppUrl()}/${ctx.business.slug}`;
 }
 
-function clientRows(ctx: BookingNotifCtx, locale: NotifLocale) {
-  const c = copy(locale);
+function clientRows(ctx: BookingNotifCtx) {
   const rows = [
     { label: c.labelService, value: `${ctx.service.name} · ${c.labelDuration(ctx.service.durationMin)}` },
-    { label: c.labelWhen, value: fmtWhen(ctx.booking.startsAt, ctx.business.timezone, locale) },
+    { label: c.labelWhen, value: fmtWhen(ctx.booking.startsAt, ctx.business.timezone) },
     { label: c.labelProfessional, value: ctx.staff.name },
   ];
   if (ctx.business.address) rows.push({ label: c.labelWhere, value: ctx.business.address });
@@ -57,7 +55,7 @@ function icsAttachment(ctx: BookingNotifCtx): NotificationMessage['attachments']
     title: `${ctx.service.name} · ${ctx.business.name}`,
     location: ctx.business.address ?? undefined,
   });
-  return [{ filename: 'reserva.ics', content: ics, contentType: 'text/calendar' }];
+  return [{ filename: 'booking.ics', content: ics, contentType: 'text/calendar' }];
 }
 
 // ---------------------------------------------------------------------------
@@ -74,11 +72,7 @@ interface Variant {
 }
 
 /** Badge de estado por tipo. `post_service` no lleva (la cita ya pasó). */
-function statusFor(
-  type: NotificationType,
-  locale: NotifLocale,
-): { label: string; tone: StatusTone } | undefined {
-  const c = copy(locale);
+function statusFor(type: NotificationType): { label: string; tone: StatusTone } | undefined {
   switch (type) {
     case 'confirmation':
     case 'reminder':
@@ -92,28 +86,27 @@ function statusFor(
   }
 }
 
-function clientVariant(type: NotificationType, ctx: BookingNotifCtx, locale: NotifLocale): Variant {
-  const c = copy(locale);
+function clientVariant(type: NotificationType, ctx: BookingNotifCtx): Variant {
   const biz = ctx.business.name;
   const waArgs = {
     business: biz,
     service: ctx.service.name,
-    when: fmtWhen(ctx.booking.startsAt, ctx.business.timezone, locale),
+    when: fmtWhen(ctx.booking.startsAt, ctx.business.timezone),
     professional: ctx.staff.name,
-    manageUrl: manageUrl(ctx, locale),
+    manageUrl: manageUrl(ctx),
     custom: ctx.settings.customMessage,
   };
   switch (type) {
     case 'confirmation':
-      return { heading: c.confirmedHeading, intro: c.confirmedIntro(biz), cta: { url: manageUrl(ctx, locale), label: c.manageCta }, attachIcs: true, subject: c.subjectConfirmation(biz), wa: c.waConfirmation(waArgs) };
+      return { heading: c.confirmedHeading, intro: c.confirmedIntro(biz), cta: { url: manageUrl(ctx), label: c.manageCta }, attachIcs: true, subject: c.subjectConfirmation(biz), wa: c.waConfirmation(waArgs) };
     case 'reminder':
-      return { heading: c.reminderHeading, intro: c.reminderIntro(biz), cta: { url: manageUrl(ctx, locale), label: c.manageCta }, attachIcs: false, subject: c.subjectReminder(biz), wa: c.waReminder(waArgs) };
+      return { heading: c.reminderHeading, intro: c.reminderIntro(biz), cta: { url: manageUrl(ctx), label: c.manageCta }, attachIcs: false, subject: c.subjectReminder(biz), wa: c.waReminder(waArgs) };
     case 'rescheduled':
-      return { heading: c.rescheduledHeading, intro: c.rescheduledIntro(biz), cta: { url: manageUrl(ctx, locale), label: c.manageCta }, attachIcs: true, subject: c.subjectRescheduled(biz), wa: c.waRescheduled(waArgs) };
+      return { heading: c.rescheduledHeading, intro: c.rescheduledIntro(biz), cta: { url: manageUrl(ctx), label: c.manageCta }, attachIcs: true, subject: c.subjectRescheduled(biz), wa: c.waRescheduled(waArgs) };
     case 'cancelled':
-      return { heading: c.cancelledHeading, intro: c.cancelledIntro(biz), cta: { url: bookingUrl(ctx, locale), label: c.bookAgainCta }, attachIcs: false, subject: c.subjectCancelled(biz), wa: c.waCancelled(waArgs) };
+      return { heading: c.cancelledHeading, intro: c.cancelledIntro(biz), cta: { url: bookingUrl(ctx), label: c.bookAgainCta }, attachIcs: false, subject: c.subjectCancelled(biz), wa: c.waCancelled(waArgs) };
     case 'post_service':
-      return { heading: c.postServiceHeading, intro: c.postServiceIntro(biz), cta: { url: bookingUrl(ctx, locale), label: c.bookAgainCta }, attachIcs: false, subject: c.subjectPostService(biz), wa: c.waConfirmation(waArgs) };
+      return { heading: c.postServiceHeading, intro: c.postServiceIntro(biz), cta: { url: bookingUrl(ctx), label: c.bookAgainCta }, attachIcs: false, subject: c.subjectPostService(biz), wa: c.waConfirmation(waArgs) };
     default:
       throw new Error(`no client variant for ${type}`);
   }
@@ -125,12 +118,10 @@ export function buildClientMessage(
   ctx: BookingNotifCtx,
   to: string,
 ): NotificationMessage {
-  const locale = ctx.customer.locale;
-  const c = copy(locale);
-  const v = clientVariant(type, ctx, locale);
+  const v = clientVariant(type, ctx);
 
   if (channel === 'email') {
-    const status = statusFor(type, locale);
+    const status = statusFor(type);
     const react = React.createElement(ClientBookingEmail, {
       accent: ctx.business.accentColor ?? DEFAULT_ACCENT,
       businessName: ctx.business.name,
@@ -139,7 +130,7 @@ export function buildClientMessage(
       greeting: c.greeting(ctx.customer.fullName),
       heading: v.heading,
       intro: v.intro,
-      rows: clientRows(ctx, locale),
+      rows: clientRows(ctx),
       statusLabel: status?.label,
       statusTone: status?.tone,
       ctaUrl: v.cta?.url,
@@ -170,16 +161,11 @@ export function buildBusinessMessage(
   ctx: BookingNotifCtx,
   to: string,
 ): NotificationMessage {
-  // El negocio lee en el idioma de su booking page (aproximación: la tz/locale
-  // del negocio no se guarda por-usuario; usamos el locale del cliente como
-  // idioma del contenido de la reserva, pero los rótulos van en ES por defecto).
-  const locale: NotifLocale = 'es';
-  const c = copy(locale);
   const rows = [
     { label: c.labelService, value: ctx.service.name },
-    { label: c.labelWhen, value: fmtWhen(ctx.booking.startsAt, ctx.business.timezone, locale) },
+    { label: c.labelWhen, value: fmtWhen(ctx.booking.startsAt, ctx.business.timezone) },
     { label: c.labelProfessional, value: ctx.staff.name },
-    { label: 'Cliente', value: ctx.customer.fullName },
+    { label: c.labelClient, value: ctx.customer.fullName },
   ];
   const heading = type === 'business_new_booking' ? c.businessNewHeading : c.businessCancelHeading;
   const intro = type === 'business_new_booking' ? c.businessNewIntro : c.businessCancelIntro;
@@ -196,21 +182,19 @@ export function buildBusinessMessage(
     heading,
     intro,
     rows,
-    ctaUrl: `${getAppUrl()}/es/dashboard/calendar`,
+    ctaUrl: `${getAppUrl()}/dashboard/calendar`,
     ctaLabel: c.labelWhen,
     footer: c.footer,
   });
-  return { to, subject, react, text: `${heading}: ${ctx.customer.fullName} · ${ctx.service.name} · ${fmtWhen(ctx.booking.startsAt, ctx.business.timezone, locale)}` };
+  return { to, subject, react, text: `${heading}: ${ctx.customer.fullName} · ${ctx.service.name} · ${fmtWhen(ctx.booking.startsAt, ctx.business.timezone)}` };
 }
 
 export function buildDailySummaryMessage(
-  business: { name: string; logoUrl: string | null; timezone: string; bookingLocale: NotifLocale },
+  business: { name: string; logoUrl: string | null; timezone: string },
   items: AgendaItem[],
   to: string,
   dateLabel: string,
 ): NotificationMessage {
-  const locale = business.bookingLocale;
-  const c = copy(locale);
   const react = React.createElement(DailySummaryEmail, {
     businessName: business.name,
     logoUrl: business.logoUrl,
@@ -219,7 +203,7 @@ export function buildDailySummaryMessage(
     intro: c.dailySummaryIntro(items.length, dateLabel),
     emptyText: c.dailySummaryEmpty,
     items: items.map((it) => ({
-      time: fmtTime(it.startsAt, business.timezone, locale),
+      time: fmtTime(it.startsAt, business.timezone),
       customer: it.customerName,
       service: it.serviceName,
     })),
@@ -233,12 +217,11 @@ export function buildDailySummaryMessage(
 // ---------------------------------------------------------------------------
 
 export function buildTrialEmailMessage(
-  business: { name: string; logoUrl: string | null; accentColor: string | null; locale: NotifLocale },
+  business: { name: string; logoUrl: string | null; accentColor: string | null },
   daysLeft: number,
   to: string,
   ctaUrl: string,
 ): NotificationMessage {
-  const c = copy(business.locale);
   const react = React.createElement(BusinessNotificationEmail, {
     accent: business.accentColor ?? DEFAULT_ACCENT,
     businessName: business.name,

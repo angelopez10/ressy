@@ -47,7 +47,7 @@ describe('trackBookingCreated · first_booking_received una sola vez por negocio
 
   it('dispara first_booking_received SOLO en la primera reserva real (count === 1)', async () => {
     const db = makeFakeDb({ business_id: 'biz_1', source: 'link' }, 1);
-    await trackBookingCreated(db, 'bk_1', { withDeposit: false });
+    await trackBookingCreated(db, 'bk_1');
 
     const events = mockTrack.mock.calls.map((c) => c[0]);
     expect(events).toContain('booking_created');
@@ -57,24 +57,24 @@ describe('trackBookingCreated · first_booking_received una sola vez por negocio
 
   it('NO dispara first_booking_received en reservas posteriores (count > 1)', async () => {
     const db = makeFakeDb({ business_id: 'biz_1', source: 'qr' }, 4);
-    await trackBookingCreated(db, 'bk_2', { withDeposit: false });
+    await trackBookingCreated(db, 'bk_2');
 
     const events = mockTrack.mock.calls.map((c) => c[0]);
     expect(events).toContain('booking_created');
     expect(events).not.toContain('first_booking_received');
   });
 
-  it('propaga origin y with_deposit; infiere origin del source si no se pasa', async () => {
+  it('propaga origin; infiere origin del source si no se pasa', async () => {
     const db = makeFakeDb({ business_id: 'biz_1', source: 'instagram' }, 2);
-    await trackBookingCreated(db, 'bk_3', { withDeposit: true });
+    await trackBookingCreated(db, 'bk_3');
 
     const created = mockTrack.mock.calls.find((c) => c[0] === 'booking_created');
-    expect(created?.[2]).toMatchObject({ origin: 'instagram', with_deposit: true });
+    expect(created?.[2]).toMatchObject({ origin: 'instagram' });
   });
 
   it('mapea un source desconocido a "other"', async () => {
     const db = makeFakeDb({ business_id: 'biz_1', source: 'weird' }, 2);
-    await trackBookingCreated(db, 'bk_4', { withDeposit: false });
+    await trackBookingCreated(db, 'bk_4');
 
     const created = mockTrack.mock.calls.find((c) => c[0] === 'booking_created');
     expect(created?.[2]).toMatchObject({ origin: 'other' });
@@ -82,7 +82,7 @@ describe('trackBookingCreated · first_booking_received una sola vez por negocio
 
   it('no hace nada si la reserva no existe', async () => {
     const db = makeFakeDb(null, 0);
-    await trackBookingCreated(db, 'missing', { withDeposit: false });
+    await trackBookingCreated(db, 'missing');
     expect(mockTrack).not.toHaveBeenCalled();
   });
 });

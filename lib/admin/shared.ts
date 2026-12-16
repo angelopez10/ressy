@@ -12,10 +12,10 @@
 export type RangeKey = '7d' | '30d' | '90d' | '12m';
 
 export const RANGES: { key: RangeKey; label: string }[] = [
-  { key: '7d', label: '7 días' },
-  { key: '30d', label: '30 días' },
-  { key: '90d', label: '90 días' },
-  { key: '12m', label: '12 meses' },
+  { key: '7d', label: '7 days' },
+  { key: '30d', label: '30 days' },
+  { key: '90d', label: '90 days' },
+  { key: '12m', label: '12 months' },
 ];
 
 export function isRangeKey(value: unknown): value is RangeKey {

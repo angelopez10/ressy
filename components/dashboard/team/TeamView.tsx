@@ -2,13 +2,15 @@
 
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { CalendarClock, Eye, EyeOff, Pencil, Trash2, UserPlus, Users, Zap } from 'lucide-react';
-import { useRouter, Link } from '@/lib/i18n/navigation';
+import { CalendarClock, Eye, EyeOff, Pencil, Trash2, UserPlus, Users } from 'lucide-react';
+import { useRouter } from '@/lib/i18n/navigation';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/components/ui/Toast';
 import { PageHeader } from '@/components/dashboard/PageHeader';
+import { PlanLimitBanner } from '@/components/dashboard/PlanLimitBanner';
+import { GoogleCalendarButton, type GoogleStatus } from './GoogleCalendarButton';
 import { removeStaff } from '@/lib/dashboard/team.actions';
 import type { TeamMember, ServiceOption } from '@/lib/dashboard/team';
 import type { DayHours } from '@/components/dashboard/WeeklyHoursEditor';
@@ -21,12 +23,26 @@ export function TeamView({
   schedules,
   used,
   limit,
+  canUsePermissions,
+  canUseGoogle,
+  googleByStaff,
+  locations,
+  locale,
 }: {
   team: TeamMember[];
   services: ServiceOption[];
   schedules: Record<string, DayHours[]>;
   used: number;
   limit: number;
+  /** features.staffPermissions del plan actual (Team+). */
+  canUsePermissions: boolean;
+  /** features.googleCalendar + provider configurado. */
+  canUseGoogle: boolean;
+  /** Estado de la conexión de Google por profesional. */
+  googleByStaff: Record<string, { status: GoogleStatus; email: string | null }>;
+  /** Sucursales activas (multi-sucursal). Vacío = sede única. */
+  locations: { id: string; name: string }[];
+  locale: string;
 }) {
   const t = useTranslations('dashboard.team');
   const tc = useTranslations('dashboard.actions');
@@ -72,17 +88,7 @@ export function TeamView({
         }
       />
 
-      {atLimit && (
-        <Card className="border-accent/40 bg-accent-soft mb-5 flex flex-wrap items-center justify-between gap-3 p-4">
-          <span className="text-ink flex items-center gap-2 text-sm font-medium">
-            <Zap className="text-accent size-4" aria-hidden="true" />
-            {t('limit.reached', { limit })}
-          </span>
-          <Button size="sm" variant="secondary" asChild>
-            <Link href="/dashboard/settings?tab=plan">{t('limit.upgrade')}</Link>
-          </Button>
-        </Card>
-      )}
+      {atLimit && <PlanLimitBanner limitKey="staff" used={used} limit={limit} />}
 
       {team.length === 0 ? (
         <Card className="flex flex-col items-center gap-2 p-12 text-center">
@@ -124,6 +130,15 @@ export function TeamView({
                   : m.serviceIds.map(serviceName).filter(Boolean).join(', ')}
               </p>
 
+              {canUseGoogle && (
+                <GoogleCalendarButton
+                  staffMemberId={m.id}
+                  status={googleByStaff[m.id]?.status ?? null}
+                  email={googleByStaff[m.id]?.email ?? null}
+                  locale={locale}
+                />
+              )}
+
               <div className="mt-auto flex gap-2">
                 <Button variant="secondary" size="sm" className="flex-1" onClick={() => setEditing(m)}>
                   <Pencil aria-hidden="true" />
@@ -145,6 +160,8 @@ export function TeamView({
         <TeamFormModal
           member={editing}
           services={services}
+          canUsePermissions={canUsePermissions}
+          locations={locations}
           onClose={() => {
             setCreating(false);
             setEditing(null);

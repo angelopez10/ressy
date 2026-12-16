@@ -36,15 +36,14 @@ export function formatMediumDate(instant: Date, timezone: string, locale: string
 
 /**
  * Label visible de timezone que exige el CLAUDE.md §3, tal como en el mockup:
- * "Horario de Santiago · GMT-3". Deriva la ciudad del IANA y el offset del día
+ * "Santiago time · GMT-3". Deriva la ciudad del IANA y el offset del día
  * concreto (respeta DST: en Santiago es -4 en invierno y -3 en verano).
  */
-export function timezoneLabel(timezone: string, reference: Date, locale: string): string {
+export function timezoneLabel(timezone: string, reference: Date): string {
   const dt = DateTime.fromJSDate(reference, { zone: timezone });
   const city = timezone.split('/').pop()?.replaceAll('_', ' ') ?? timezone;
   const gmt = dt.toFormat('ZZZZ'); // 'GMT-3'
-  const label = locale === 'en' ? `${city} time` : `Horario de ${city}`;
-  return `${label} · ${gmt}`;
+  return `${city} time · ${gmt}`;
 }
 
 /**
@@ -106,26 +105,4 @@ export function summarizeBusinessHours(
       return `${days} ${hhmm(g.open)}–${hhmm(g.close)}`;
     })
     .join(' · ');
-}
-
-/**
- * Anticipo a cobrar según la política. Devuelve el monto en la unidad menor, o 0
- * si el negocio no pide anticipo. El redondeo de un porcentaje va hacia abajo:
- * nunca cobrar de más por un céntimo de redondeo.
- */
-export function depositAmount(
-  policy: {
-    depositType: 'none' | 'percent' | 'fixed';
-    depositPercent: number | null;
-    depositAmount: number | null;
-  },
-  price: number,
-): number {
-  if (policy.depositType === 'percent' && policy.depositPercent != null) {
-    return Math.floor((price * policy.depositPercent) / 100);
-  }
-  if (policy.depositType === 'fixed' && policy.depositAmount != null) {
-    return Math.min(policy.depositAmount, price);
-  }
-  return 0;
 }

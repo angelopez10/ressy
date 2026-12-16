@@ -31,22 +31,71 @@
   --color-warning-soft: rgba(193, 53, 21, 0.08);
 
   /* --- Tipografía -------------------------------------------------------- */
-  /* Una sola familia para todo. La var la inyecta next/font en app/layout.tsx. */
-  --font-sans:
-    var(--font-plus-jakarta), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* Una sola familia para todo. La var la inyecta next/font desde lib/fonts.ts. */
+  --font-sans: var(--font-brand), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   /* --- Radios ------------------------------------------------------------ */
-  --radius-card: 16px;
-  --radius-input: 12px;
-  --radius-button: 9999px;
-  --radius-modal: 24px;
+  /* Esquinas cortas, como los bloques de una agenda. `rounded-full` queda solo
+     para lo que es redondo de verdad: avatares, puntos y switches. */
+  --radius-card: 10px;
+  --radius-input: 8px;
+  --radius-button: 8px;
+  --radius-badge: 5px;
+  --radius-modal: 14px;
 
   /* --- Sombra ------------------------------------------------------------ */
   /* Solo en hover/elevación. En reposo las cards llevan borde. */
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.06), 0 6px 20px rgba(0, 0, 0, 0.06);
 
+  /* --- Movimiento -------------------------------------------------------- */
+  /* Curva única para superficies que entran, se abren o cambian de posición.
+     Duraciones: 150ms al cerrar / cambiar color, 250ms al abrir. */
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --animate-dialog-in: dialog-in 250ms var(--ease-smooth);
+  --animate-panel-in: panel-in 350ms var(--ease-smooth);
+  --animate-sheet-in: sheet-in 350ms var(--ease-smooth);
+  --animate-fade-in: fade-in 200ms ease-out;
+  --animate-step-in: step-in 350ms var(--ease-smooth);
+  /* Una reserva que cae en la agenda del hero. */
+  --animate-booking-in: booking-in 450ms var(--ease-smooth);
+
+  @keyframes dialog-in {
+    from {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+  }
+  @keyframes panel-in {
+    from {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes sheet-in {
+    from {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes booking-in {
+    from {
+      opacity: 0;
+      transform: scale(0.94);
+    }
+  }
+  @keyframes step-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+
   /* --- Layout ------------------------------------------------------------ */
-  --container-page: 1120px;
+  --container-page: 1200px;
 }
 
 /* ============================================================================
@@ -97,6 +146,11 @@
     border-color: var(--color-border);
   }
 
+  /* Los links internos de la landing se deslizan hasta su sección. */
+  html:has([data-smooth-anchors]) {
+    scroll-behavior: smooth;
+  }
+
   body {
     background-color: var(--color-surface);
     color: var(--color-ink);
@@ -116,13 +170,31 @@
   ::placeholder {
     color: var(--color-ink-tertiary);
   }
+
+  ::selection {
+    background-color: var(--color-accent);
+    color: var(--color-accent-foreground);
+  }
+
+  /* Quien pide menos movimiento ve el estado final, sin recorrido. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-delay: 0ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
 }
 
 /* ============================================================================
    Utilidades de layout
    ========================================================================== */
 
-/* Container del producto: 1120px, 24px de padding lateral en móvil. */
+/* Container del producto: 1200px, 24px de padding lateral en móvil. */
 @utility container-page {
   margin-inline: auto;
   width: 100%;
@@ -130,26 +202,59 @@
   padding-inline: 24px;
 }
 
+/* Aparición ligada al scroll: avanza y retrocede con la página, sin JavaScript.
+   Donde no hay soporte, o con movimiento reducido, el elemento simplemente está.
+   Se reserva para lo que cuenta una secuencia (la línea de tiempo, las demos);
+   no es un efecto para ponerle a cada sección. */
+@keyframes scroll-in {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.96);
+  }
+}
+
+@utility scroll-in {
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      animation: scroll-in linear both;
+      animation-timeline: view();
+      animation-range: entry 20% cover 28%;
+    }
+  }
+}
+
+/* La respuesta: entra después de lo que tiene al lado. */
+@utility scroll-in-late {
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      animation: scroll-in linear both;
+      animation-timeline: view();
+      animation-range: entry 70% cover 30%;
+    }
+  }
+}
+
 /* Escala tipográfica del CLAUDE.md §5. Como clases y no como tokens sueltos
    para que "Display", "H2", "H3" signifiquen lo mismo en todas las pantallas. */
 @utility text-display {
-  font-size: clamp(2.5rem, 5vw, 4rem); /* 40 → 64px */
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.05;
+  font-size: clamp(2.625rem, 6.2vw, 5.25rem); /* 42 → 84px */
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 0.98;
 }
 
 @utility text-h2 {
-  font-size: clamp(2rem, 3vw, 2.5rem); /* 32 → 40px */
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
+  font-size: clamp(1.875rem, 3.4vw, 2.75rem); /* 30 → 44px */
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.08;
 }
 
 @utility text-h3 {
   font-size: 1.375rem; /* 22px */
   font-weight: 600;
-  line-height: 1.3;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
 }
 
 @utility text-body {

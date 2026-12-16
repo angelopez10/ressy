@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Check, ExternalLink, Loader2, Upload, X } from 'lucide-react';
 import { Input } from '@/components/ui/Input';
-import { Select } from '@/components/ui/Select';
 import { Button } from '@/components/ui/Button';
 import { Switch } from '@/components/ui/Switch';
 import { useToast } from '@/components/ui/Toast';
@@ -15,7 +14,7 @@ import type { SettingsBusiness } from './SettingsView';
 const field = 'flex flex-col gap-1.5';
 const label = 'text-ink-secondary text-sm font-semibold';
 
-export function PageTab({ business, locale }: { business: SettingsBusiness; locale: string }) {
+export function PageTab({ business }: { business: SettingsBusiness }) {
   const t = useTranslations('dashboard.settings');
   const tc = useTranslations('dashboard.actions');
   const { toast } = useToast();
@@ -24,7 +23,6 @@ export function PageTab({ business, locale }: { business: SettingsBusiness; loca
   const [slug, setSlug] = useState(business.slug);
   const [slugState, setSlugState] = useState<'idle' | 'checking' | 'ok' | 'taken'>('idle');
   const [accent, setAccent] = useState(business.accentColor ?? '#348D83');
-  const [lang, setLang] = useState<'es' | 'en'>(business.bookingLocale);
   const [published, setPublished] = useState(business.isPublished);
   const [logoUrl, setLogoUrl] = useState(business.logoUrl);
   const [uploading, setUploading] = useState(false);
@@ -53,7 +51,9 @@ export function PageTab({ business, locale }: { business: SettingsBusiness; loca
       const db = createClient();
       const ext = file.name.split('.').pop() ?? 'png';
       const path = `${business.id}/logo-${Date.now()}.${ext}`;
-      const { error } = await db.storage.from('business-logos').upload(path, file, { upsert: true });
+      const { error } = await db.storage
+        .from('business-logos')
+        .upload(path, file, { upsert: true });
       if (error) throw error;
       const { data } = db.storage.from('business-logos').getPublicUrl(path);
       const res = await updateLogoUrl(data.publicUrl);
@@ -73,12 +73,21 @@ export function PageTab({ business, locale }: { business: SettingsBusiness; loca
     const res = await saveBookingPage({
       slug: slug.trim().toLowerCase(),
       accentColor: accent,
-      bookingLocale: lang,
       isPublished: published,
     });
     setLoading(false);
     if (res.ok) toast(t('toast.saved'));
-    else toast(t(res.error === 'slugTaken' ? 'errors.slugTaken' : res.error === 'slugFormat' ? 'errors.slugFormat' : 'errors.generic'), 'error');
+    else
+      toast(
+        t(
+          res.error === 'slugTaken'
+            ? 'errors.slugTaken'
+            : res.error === 'slugFormat'
+              ? 'errors.slugFormat'
+              : 'errors.generic',
+        ),
+        'error',
+      );
   }
 
   return (
@@ -123,8 +132,19 @@ export function PageTab({ business, locale }: { business: SettingsBusiness; loca
               <Upload className="text-ink-tertiary size-5" aria-hidden="true" />
             )}
           </div>
-          <input ref={fileRef} type="file" accept="image/*" onChange={onUpload} className="hidden" />
-          <Button variant="secondary" size="sm" onClick={() => fileRef.current?.click()} loading={uploading}>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            onChange={onUpload}
+            className="hidden"
+          />
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => fileRef.current?.click()}
+            loading={uploading}
+          >
             <Upload aria-hidden="true" />
             {t('page.logo')}
           </Button>
@@ -135,20 +155,23 @@ export function PageTab({ business, locale }: { business: SettingsBusiness; loca
         <label className={field}>
           <span className={label}>{t('page.accent')}</span>
           <div className="flex items-center gap-2">
-            <input type="color" value={accent} onChange={(e) => setAccent(e.target.value)} className="border-border size-11 rounded-lg border" aria-label={t('page.accent')} />
-            <Input value={accent} onChange={(e) => setAccent(e.target.value)} className="font-mono" />
+            <input
+              type="color"
+              value={accent}
+              onChange={(e) => setAccent(e.target.value)}
+              className="border-border size-11 rounded-lg border"
+              aria-label={t('page.accent')}
+            />
+            <Input
+              value={accent}
+              onChange={(e) => setAccent(e.target.value)}
+              className="font-mono"
+            />
           </div>
-        </label>
-        <label className={field}>
-          <span className={label}>{t('page.language')}</span>
-          <Select value={lang} onChange={(e) => setLang(e.target.value as 'es' | 'en')}>
-            <option value="es">Español</option>
-            <option value="en">English</option>
-          </Select>
         </label>
       </div>
 
-      <label className="border-border flex items-center justify-between rounded-input border px-4 py-3">
+      <label className="border-border rounded-input flex items-center justify-between border px-4 py-3">
         <span className="text-ink text-sm font-medium">{t('page.published')}</span>
         <Switch checked={published} onChange={setPublished} label={t('page.published')} />
       </label>
@@ -158,7 +181,7 @@ export function PageTab({ business, locale }: { business: SettingsBusiness; loca
           {loading ? tc('saving') : tc('save')}
         </Button>
         <a
-          href={`/${locale}/${business.slug}`}
+          href={`/${business.slug}`}
           target="_blank"
           rel="noopener noreferrer"
           className="text-accent hover:text-accent-hover inline-flex items-center gap-1.5 text-sm font-semibold"

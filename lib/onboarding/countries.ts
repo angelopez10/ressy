@@ -1,101 +1,302 @@
 /**
- * País → timezone IANA + moneda ISO por defecto. El wizard deriva estos dos del
- * país elegido (paso 1) y deja ambos AJUSTABLES en sus propios selects, porque un
- * país puede tener varias zonas (México, Chile continental vs. isla) y algunos
- * negocios cobran en otra moneda (turismo en USD).
+ * Países ofrecidos en el onboarding: cada uno trae su moneda y sus zonas IANA. El
+ * wizard deriva ambas del país (paso 1) y las deja ajustables, porque un país
+ * puede tener varias zonas.
  *
- * No es exhaustivo: cubre los mercados de arranque (LATAM + US + España). Agregar
- * un país es una línea aquí.
+ * Están los países donde Paddle vende. Los que Paddle no atiende (sanciones:
+ * https://www.paddle.com/help/start/intro-to-paddle/which-countries-are-supported-by-paddle,
+ * revisado 2026-12-15) quedan FUERA a propósito: AF AQ BY CD CF CU HT IQ IR KP LY
+ * ML MM NI RU SD SO SS SY VE YE ZW. Registrarse desde ahí crearía una cuenta que
+ * no puede pagar.
+ *
+ * Los nombres los pone `Intl.DisplayNames`. Zonas: tabla `zone.tab` de IANA, con
+ * la más poblada primero: es la que se propone por defecto.
  */
+
+/** código ISO → [moneda ISO 4217, zonas IANA separadas por espacio]. */
+const DATA: Record<string, [currency: string, zones: string]> = {
+  AD: ['EUR', 'Europe/Andorra'],
+  AE: ['AED', 'Asia/Dubai'],
+  AG: ['XCD', 'America/Antigua'],
+  AI: ['XCD', 'America/Anguilla'],
+  AL: ['ALL', 'Europe/Tirane'],
+  AM: ['AMD', 'Asia/Yerevan'],
+  AO: ['AOA', 'Africa/Luanda'],
+  AR: [
+    'ARS',
+    'America/Argentina/Buenos_Aires America/Argentina/Cordoba America/Argentina/Salta America/Argentina/Jujuy America/Argentina/Tucuman America/Argentina/Catamarca America/Argentina/La_Rioja America/Argentina/San_Juan America/Argentina/Mendoza America/Argentina/San_Luis America/Argentina/Rio_Gallegos America/Argentina/Ushuaia',
+  ],
+  AS: ['USD', 'Pacific/Pago_Pago'],
+  AT: ['EUR', 'Europe/Vienna'],
+  AU: [
+    'AUD',
+    'Australia/Sydney Australia/Lord_Howe Antarctica/Macquarie Australia/Hobart Australia/Melbourne Australia/Broken_Hill Australia/Brisbane Australia/Lindeman Australia/Adelaide Australia/Darwin Australia/Perth Australia/Eucla',
+  ],
+  AW: ['AWG', 'America/Aruba'],
+  AX: ['EUR', 'Europe/Mariehamn'],
+  AZ: ['AZN', 'Asia/Baku'],
+  BA: ['BAM', 'Europe/Sarajevo'],
+  BB: ['BBD', 'America/Barbados'],
+  BD: ['BDT', 'Asia/Dhaka'],
+  BE: ['EUR', 'Europe/Brussels'],
+  BF: ['XOF', 'Africa/Ouagadougou'],
+  BG: ['EUR', 'Europe/Sofia'],
+  BH: ['BHD', 'Asia/Bahrain'],
+  BI: ['BIF', 'Africa/Bujumbura'],
+  BJ: ['XOF', 'Africa/Porto-Novo'],
+  BL: ['EUR', 'America/St_Barthelemy'],
+  BM: ['BMD', 'Atlantic/Bermuda'],
+  BN: ['BND', 'Asia/Brunei'],
+  BO: ['BOB', 'America/La_Paz'],
+  BQ: ['USD', 'America/Kralendijk'],
+  BR: [
+    'BRL',
+    'America/Sao_Paulo America/Noronha America/Belem America/Fortaleza America/Recife America/Araguaina America/Maceio America/Bahia America/Campo_Grande America/Cuiaba America/Santarem America/Porto_Velho America/Boa_Vista America/Manaus America/Eirunepe America/Rio_Branco',
+  ],
+  BS: ['BSD', 'America/Nassau'],
+  BT: ['BTN', 'Asia/Thimphu'],
+  BW: ['BWP', 'Africa/Gaborone'],
+  BZ: ['BZD', 'America/Belize'],
+  CA: [
+    'CAD',
+    'America/Toronto America/St_Johns America/Halifax America/Glace_Bay America/Moncton America/Goose_Bay America/Blanc-Sablon America/Iqaluit America/Atikokan America/Winnipeg America/Resolute America/Rankin_Inlet America/Regina America/Swift_Current America/Edmonton America/Cambridge_Bay America/Inuvik America/Vancouver America/Creston America/Dawson_Creek America/Fort_Nelson America/Whitehorse America/Dawson',
+  ],
+  CC: ['AUD', 'Indian/Cocos'],
+  CG: ['XAF', 'Africa/Brazzaville'],
+  CH: ['CHF', 'Europe/Zurich'],
+  CI: ['XOF', 'Africa/Abidjan'],
+  CK: ['NZD', 'Pacific/Rarotonga'],
+  CL: ['CLP', 'America/Santiago America/Punta_Arenas Pacific/Easter'],
+  CM: ['XAF', 'Africa/Douala'],
+  CN: ['CNY', 'Asia/Shanghai Asia/Urumqi'],
+  CO: ['COP', 'America/Bogota'],
+  CR: ['CRC', 'America/Costa_Rica'],
+  CV: ['CVE', 'Atlantic/Cape_Verde'],
+  CW: ['USD', 'America/Curacao'],
+  CX: ['AUD', 'Indian/Christmas'],
+  CY: ['EUR', 'Asia/Nicosia Asia/Famagusta'],
+  CZ: ['CZK', 'Europe/Prague'],
+  DE: ['EUR', 'Europe/Berlin Europe/Busingen'],
+  DJ: ['DJF', 'Africa/Djibouti'],
+  DK: ['DKK', 'Europe/Copenhagen'],
+  DM: ['XCD', 'America/Dominica'],
+  DO: ['DOP', 'America/Santo_Domingo'],
+  DZ: ['DZD', 'Africa/Algiers'],
+  EC: ['USD', 'America/Guayaquil Pacific/Galapagos'],
+  EE: ['EUR', 'Europe/Tallinn'],
+  EG: ['EGP', 'Africa/Cairo'],
+  EH: ['MAD', 'Africa/El_Aaiun'],
+  ER: ['ERN', 'Africa/Asmara'],
+  ES: ['EUR', 'Europe/Madrid Africa/Ceuta Atlantic/Canary'],
+  ET: ['ETB', 'Africa/Addis_Ababa'],
+  FI: ['EUR', 'Europe/Helsinki'],
+  FJ: ['FJD', 'Pacific/Fiji'],
+  FK: ['FKP', 'Atlantic/Stanley'],
+  FM: ['USD', 'Pacific/Pohnpei Pacific/Chuuk Pacific/Kosrae'],
+  FO: ['DKK', 'Atlantic/Faroe'],
+  FR: ['EUR', 'Europe/Paris'],
+  GA: ['XAF', 'Africa/Libreville'],
+  GB: ['GBP', 'Europe/London'],
+  GD: ['XCD', 'America/Grenada'],
+  GE: ['GEL', 'Asia/Tbilisi'],
+  GF: ['EUR', 'America/Cayenne'],
+  GG: ['GBP', 'Europe/Guernsey'],
+  GH: ['GHS', 'Africa/Accra'],
+  GI: ['GIP', 'Europe/Gibraltar'],
+  GL: ['DKK', 'America/Nuuk America/Danmarkshavn America/Scoresbysund America/Thule'],
+  GM: ['GMD', 'Africa/Banjul'],
+  GN: ['GNF', 'Africa/Conakry'],
+  GP: ['EUR', 'America/Guadeloupe'],
+  GQ: ['XAF', 'Africa/Malabo'],
+  GR: ['EUR', 'Europe/Athens'],
+  GT: ['GTQ', 'America/Guatemala'],
+  GU: ['USD', 'Pacific/Guam'],
+  GW: ['XOF', 'Africa/Bissau'],
+  GY: ['GYD', 'America/Guyana'],
+  HK: ['HKD', 'Asia/Hong_Kong'],
+  HN: ['HNL', 'America/Tegucigalpa'],
+  HR: ['EUR', 'Europe/Zagreb'],
+  HU: ['HUF', 'Europe/Budapest'],
+  ID: ['IDR', 'Asia/Jakarta Asia/Pontianak Asia/Makassar Asia/Jayapura'],
+  IE: ['EUR', 'Europe/Dublin'],
+  IL: ['ILS', 'Asia/Jerusalem'],
+  IM: ['GBP', 'Europe/Isle_of_Man'],
+  IN: ['INR', 'Asia/Kolkata'],
+  IO: ['USD', 'Indian/Chagos'],
+  IS: ['ISK', 'Atlantic/Reykjavik'],
+  IT: ['EUR', 'Europe/Rome'],
+  JE: ['GBP', 'Europe/Jersey'],
+  JM: ['JMD', 'America/Jamaica'],
+  JO: ['JOD', 'Asia/Amman'],
+  JP: ['JPY', 'Asia/Tokyo'],
+  KE: ['KES', 'Africa/Nairobi'],
+  KG: ['KGS', 'Asia/Bishkek'],
+  KH: ['KHR', 'Asia/Phnom_Penh'],
+  KI: ['AUD', 'Pacific/Tarawa Pacific/Kanton Pacific/Kiritimati'],
+  KM: ['KMF', 'Indian/Comoro'],
+  KN: ['XCD', 'America/St_Kitts'],
+  KR: ['KRW', 'Asia/Seoul'],
+  KW: ['KWD', 'Asia/Kuwait'],
+  KY: ['KYD', 'America/Cayman'],
+  KZ: [
+    'KZT',
+    'Asia/Almaty Asia/Qyzylorda Asia/Qostanay Asia/Aqtobe Asia/Aqtau Asia/Atyrau Asia/Oral',
+  ],
+  LA: ['LAK', 'Asia/Vientiane'],
+  LB: ['LBP', 'Asia/Beirut'],
+  LC: ['XCD', 'America/St_Lucia'],
+  LI: ['CHF', 'Europe/Vaduz'],
+  LK: ['LKR', 'Asia/Colombo'],
+  LR: ['LRD', 'Africa/Monrovia'],
+  LS: ['LSL', 'Africa/Maseru'],
+  LT: ['EUR', 'Europe/Vilnius'],
+  LU: ['EUR', 'Europe/Luxembourg'],
+  LV: ['EUR', 'Europe/Riga'],
+  MA: ['MAD', 'Africa/Casablanca'],
+  MC: ['EUR', 'Europe/Monaco'],
+  MD: ['MDL', 'Europe/Chisinau'],
+  ME: ['EUR', 'Europe/Podgorica'],
+  MF: ['EUR', 'America/Marigot'],
+  MG: ['MGA', 'Indian/Antananarivo'],
+  MH: ['USD', 'Pacific/Majuro Pacific/Kwajalein'],
+  MK: ['MKD', 'Europe/Skopje'],
+  MN: ['MNT', 'Asia/Ulaanbaatar Asia/Hovd'],
+  MO: ['MOP', 'Asia/Macau'],
+  MP: ['USD', 'Pacific/Saipan'],
+  MQ: ['EUR', 'America/Martinique'],
+  MR: ['MRU', 'Africa/Nouakchott'],
+  MS: ['XCD', 'America/Montserrat'],
+  MT: ['EUR', 'Europe/Malta'],
+  MU: ['MUR', 'Indian/Mauritius'],
+  MV: ['MVR', 'Indian/Maldives'],
+  MW: ['MWK', 'Africa/Blantyre'],
+  MX: [
+    'MXN',
+    'America/Mexico_City America/Cancun America/Merida America/Monterrey America/Matamoros America/Chihuahua America/Ciudad_Juarez America/Ojinaga America/Mazatlan America/Bahia_Banderas America/Hermosillo America/Tijuana',
+  ],
+  MY: ['MYR', 'Asia/Kuala_Lumpur Asia/Kuching'],
+  MZ: ['MZN', 'Africa/Maputo'],
+  NA: ['NAD', 'Africa/Windhoek'],
+  NC: ['XPF', 'Pacific/Noumea'],
+  NE: ['XOF', 'Africa/Niamey'],
+  NF: ['AUD', 'Pacific/Norfolk'],
+  NG: ['NGN', 'Africa/Lagos'],
+  NL: ['EUR', 'Europe/Amsterdam'],
+  NO: ['NOK', 'Europe/Oslo'],
+  NP: ['NPR', 'Asia/Kathmandu'],
+  NR: ['AUD', 'Pacific/Nauru'],
+  NU: ['NZD', 'Pacific/Niue'],
+  NZ: ['NZD', 'Pacific/Auckland Pacific/Chatham'],
+  OM: ['OMR', 'Asia/Muscat'],
+  PA: ['PAB', 'America/Panama'],
+  PE: ['PEN', 'America/Lima'],
+  PF: ['XPF', 'Pacific/Tahiti Pacific/Marquesas Pacific/Gambier'],
+  PG: ['PGK', 'Pacific/Port_Moresby Pacific/Bougainville'],
+  PH: ['PHP', 'Asia/Manila'],
+  PK: ['PKR', 'Asia/Karachi'],
+  PL: ['PLN', 'Europe/Warsaw'],
+  PM: ['EUR', 'America/Miquelon'],
+  PR: ['USD', 'America/Puerto_Rico'],
+  PS: ['ILS', 'Asia/Gaza Asia/Hebron'],
+  PT: ['EUR', 'Europe/Lisbon Atlantic/Madeira Atlantic/Azores'],
+  PW: ['USD', 'Pacific/Palau'],
+  PY: ['PYG', 'America/Asuncion'],
+  QA: ['QAR', 'Asia/Qatar'],
+  RE: ['EUR', 'Indian/Reunion'],
+  RO: ['RON', 'Europe/Bucharest'],
+  RS: ['RSD', 'Europe/Belgrade'],
+  RW: ['RWF', 'Africa/Kigali'],
+  SA: ['SAR', 'Asia/Riyadh'],
+  SB: ['SBD', 'Pacific/Guadalcanal'],
+  SC: ['SCR', 'Indian/Mahe'],
+  SE: ['SEK', 'Europe/Stockholm'],
+  SG: ['SGD', 'Asia/Singapore'],
+  SH: ['SHP', 'Atlantic/St_Helena'],
+  SI: ['EUR', 'Europe/Ljubljana'],
+  SJ: ['NOK', 'Arctic/Longyearbyen'],
+  SK: ['EUR', 'Europe/Bratislava'],
+  SL: ['SLE', 'Africa/Freetown'],
+  SM: ['EUR', 'Europe/San_Marino'],
+  SN: ['XOF', 'Africa/Dakar'],
+  SR: ['SRD', 'America/Paramaribo'],
+  ST: ['STN', 'Africa/Sao_Tome'],
+  SV: ['USD', 'America/El_Salvador'],
+  SZ: ['SZL', 'Africa/Mbabane'],
+  TC: ['USD', 'America/Grand_Turk'],
+  TD: ['XAF', 'Africa/Ndjamena'],
+  TG: ['XOF', 'Africa/Lome'],
+  TH: ['THB', 'Asia/Bangkok'],
+  TJ: ['TJS', 'Asia/Dushanbe'],
+  TL: ['USD', 'Asia/Dili'],
+  TM: ['TMT', 'Asia/Ashgabat'],
+  TN: ['TND', 'Africa/Tunis'],
+  TO: ['TOP', 'Pacific/Tongatapu'],
+  TR: ['TRY', 'Europe/Istanbul'],
+  TT: ['TTD', 'America/Port_of_Spain'],
+  TV: ['AUD', 'Pacific/Funafuti'],
+  TW: ['TWD', 'Asia/Taipei'],
+  TZ: ['TZS', 'Africa/Dar_es_Salaam'],
+  UA: ['UAH', 'Europe/Kyiv'],
+  UG: ['UGX', 'Africa/Kampala'],
+  US: [
+    'USD',
+    'America/New_York America/Detroit America/Kentucky/Louisville America/Kentucky/Monticello America/Indiana/Indianapolis America/Indiana/Vincennes America/Indiana/Winamac America/Indiana/Marengo America/Indiana/Petersburg America/Indiana/Vevay America/Chicago America/Indiana/Tell_City America/Indiana/Knox America/Menominee America/North_Dakota/Center America/North_Dakota/New_Salem America/North_Dakota/Beulah America/Denver America/Boise America/Phoenix America/Los_Angeles America/Anchorage America/Juneau America/Sitka America/Metlakatla America/Yakutat America/Nome America/Adak Pacific/Honolulu',
+  ],
+  UY: ['UYU', 'America/Montevideo'],
+  UZ: ['UZS', 'Asia/Tashkent Asia/Samarkand'],
+  VA: ['EUR', 'Europe/Vatican'],
+  VC: ['XCD', 'America/St_Vincent'],
+  VG: ['USD', 'America/Tortola'],
+  VI: ['USD', 'America/St_Thomas'],
+  VN: ['VND', 'Asia/Ho_Chi_Minh'],
+  VU: ['VUV', 'Pacific/Efate'],
+  WF: ['XPF', 'Pacific/Wallis'],
+  WS: ['WST', 'Pacific/Apia'],
+  YT: ['EUR', 'Indian/Mayotte'],
+  ZA: ['ZAR', 'Africa/Johannesburg'],
+  ZM: ['ZMW', 'Africa/Lusaka'],
+};
 
 export interface Country {
   code: string;
-  nameEs: string;
-  nameEn: string;
-  timezone: string;
   currency: string;
+  /** Zonas IANA del país; la primera es la propuesta por defecto. */
+  timezones: string[];
 }
 
-export const COUNTRIES: Country[] = [
-  { code: 'CL', nameEs: 'Chile', nameEn: 'Chile', timezone: 'America/Santiago', currency: 'CLP' },
-  {
-    code: 'MX',
-    nameEs: 'México',
-    nameEn: 'Mexico',
-    timezone: 'America/Mexico_City',
-    currency: 'MXN',
-  },
-  {
-    code: 'CO',
-    nameEs: 'Colombia',
-    nameEn: 'Colombia',
-    timezone: 'America/Bogota',
-    currency: 'COP',
-  },
-  {
-    code: 'AR',
-    nameEs: 'Argentina',
-    nameEn: 'Argentina',
-    timezone: 'America/Argentina/Buenos_Aires',
-    currency: 'ARS',
-  },
-  { code: 'PE', nameEs: 'Perú', nameEn: 'Peru', timezone: 'America/Lima', currency: 'PEN' },
-  { code: 'ES', nameEs: 'España', nameEn: 'Spain', timezone: 'Europe/Madrid', currency: 'EUR' },
-  {
-    code: 'US',
-    nameEs: 'Estados Unidos',
-    nameEn: 'United States',
-    timezone: 'America/New_York',
-    currency: 'USD',
-  },
-  {
-    code: 'BR',
-    nameEs: 'Brasil',
-    nameEn: 'Brazil',
-    timezone: 'America/Sao_Paulo',
-    currency: 'BRL',
-  },
-  {
-    code: 'UY',
-    nameEs: 'Uruguay',
-    nameEn: 'Uruguay',
-    timezone: 'America/Montevideo',
-    currency: 'UYU',
-  },
-];
+export const COUNTRIES: Country[] = Object.entries(DATA).map(([code, [currency, zones]]) => ({
+  code,
+  currency,
+  timezones: zones.split(' '),
+}));
 
-/** Zonas IANA ofrecidas en el select ajustable. El label (GMT±) se calcula en la UI. */
-export const TIMEZONES: string[] = [
-  'America/Santiago',
-  'America/Mexico_City',
-  'America/Bogota',
-  'America/Argentina/Buenos_Aires',
-  'America/Lima',
-  'America/Sao_Paulo',
-  'America/Montevideo',
-  'America/New_York',
-  'America/Chicago',
-  'America/Denver',
-  'America/Los_Angeles',
-  'Europe/Madrid',
-  'Europe/London',
-  'Atlantic/Canary',
-  'Pacific/Easter',
-];
+export const TIMEZONES: string[] = [...new Set(COUNTRIES.flatMap((c) => c.timezones))].sort();
 
-/** Monedas ISO 4217 ofrecidas. El símbolo/nombre lo formatea Intl. */
-export const CURRENCIES: string[] = [
-  'CLP',
-  'MXN',
-  'COP',
-  'ARS',
-  'PEN',
-  'BRL',
-  'UYU',
-  'USD',
-  'EUR',
-  'GBP',
-];
+export const CURRENCIES: string[] = [...new Set(COUNTRIES.map((c) => c.currency))].sort();
+
+/** Punto de partida hasta detectar el navegador. */
+export const DEFAULT_COUNTRY = 'US';
+
+/** Nombres antiguos que todavía reportan algunos navegadores. */
+const TIMEZONE_ALIASES: Record<string, string> = {
+  'America/Buenos_Aires': 'America/Argentina/Buenos_Aires',
+  'America/Catamarca': 'America/Argentina/Catamarca',
+  'America/Cordoba': 'America/Argentina/Cordoba',
+  // Zona de 2025 que Postgres puede no conocer todavía; tiene la misma hora.
+  'America/Coyhaique': 'America/Punta_Arenas',
+  'America/Godthab': 'America/Nuuk',
+  'America/Indianapolis': 'America/Indiana/Indianapolis',
+  'America/Jujuy': 'America/Argentina/Jujuy',
+  'America/Louisville': 'America/Kentucky/Louisville',
+  'America/Mendoza': 'America/Argentina/Mendoza',
+  'Asia/Calcutta': 'Asia/Kolkata',
+  'Asia/Katmandu': 'Asia/Kathmandu',
+  'Asia/Saigon': 'Asia/Ho_Chi_Minh',
+  'Atlantic/Faeroe': 'Atlantic/Faroe',
+  'Europe/Kiev': 'Europe/Kyiv',
+  'Pacific/Ponape': 'Pacific/Pohnpei',
+  'Pacific/Truk': 'Pacific/Chuuk',
+};
 
 /** Categorías de negocio del mockup. Se guardan como la clave (string libre en DB). */
 export const CATEGORIES = [
@@ -113,4 +314,13 @@ export type CategoryKey = (typeof CATEGORIES)[number];
 
 export function countryByCode(code: string): Country | undefined {
   return COUNTRIES.find((c) => c.code === code);
+}
+
+/** País + zona a partir de una zona IANA, o `null` si no la ofrecemos. */
+export function locationFromTimezone(
+  timezone: string,
+): { country: Country; timezone: string } | null {
+  const canonical = TIMEZONE_ALIASES[timezone] ?? timezone;
+  const country = COUNTRIES.find((c) => c.timezones.includes(canonical));
+  return country ? { country, timezone: canonical } : null;
 }

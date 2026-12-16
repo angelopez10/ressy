@@ -1,45 +1,48 @@
 import { useTranslations } from 'next-intl';
-import { Star } from 'lucide-react';
-import { Card } from '@/components/ui/Card';
+import { cn } from '@/lib/utils';
 import { SectionHeading } from './SectionHeading';
 
 type Testimonial = { quote: string; name: string; role: string };
 
 /**
- * Testimonios. Los quotes de `marketing.testimonials.items` son PLACEHOLDERS
- * estructurados; reemplazarlos por citas reales de beta testers cuando existan.
- * El avatar es la inicial del nombre (sin fotos por ahora).
+ * Testimonios: el primero lleva el peso, los otros acompañan.
+ *
+ * Los quotes de `marketing.testimonials.items` son PLACEHOLDERS estructurados;
+ * reemplazarlos por citas reales de beta testers cuando existan.
  */
 export function Testimonials() {
   const t = useTranslations('marketing.testimonials');
   const items = t.raw('items') as Testimonial[];
 
   return (
-    <section className="container-page py-20 sm:py-24">
-      <SectionHeading eyebrow={t('eyebrow')} title={t('title')} className="mb-12" />
+    <section className="container-page py-20 sm:py-28">
+      <SectionHeading title={t('title')} />
 
-      <ul className="grid gap-6 md:grid-cols-3">
-        {items.map((item) => (
-          <li key={item.name}>
-            <Card className="h-full p-7">
-              <div className="mb-4 flex gap-0.5" aria-hidden="true">
-                {Array.from({ length: 5 }).map((_, i) => (
-                  <Star key={i} className="text-accent fill-accent size-4" />
-                ))}
-              </div>
-              <blockquote className="text-ink mb-5 text-base leading-relaxed">
+      <ul className="mt-12 grid gap-x-16 gap-y-10 sm:mt-16 lg:grid-cols-[1.4fr_1fr]">
+        {items.map((item, i) => (
+          <li
+            key={item.name}
+            className={cn(
+              i === 0 ? 'lg:row-span-2' : 'border-border border-t pt-8',
+              i === 1 && 'lg:border-t-0 lg:pt-0',
+            )}
+          >
+            <figure>
+              <blockquote
+                className={cn(
+                  'text-ink text-pretty',
+                  i === 0
+                    ? 'text-2xl leading-snug font-semibold tracking-tight sm:text-[2rem] sm:leading-tight'
+                    : 'text-lg leading-snug',
+                )}
+              >
                 “{item.quote}”
               </blockquote>
-              <div className="flex items-center gap-3">
-                <span className="bg-surface-alt text-ink-secondary flex size-10 items-center justify-center rounded-full text-sm font-bold">
-                  {item.name.charAt(0)}
-                </span>
-                <span>
-                  <span className="text-ink block text-sm font-semibold">{item.name}</span>
-                  <span className="text-ink-secondary block text-[13px]">{item.role}</span>
-                </span>
-              </div>
-            </Card>
+              <figcaption className="mt-5 text-sm">
+                <span className="text-ink font-semibold">{item.name}</span>
+                <span className="text-ink-secondary block">{item.role}</span>
+              </figcaption>
+            </figure>
           </li>
         ))}
       </ul>

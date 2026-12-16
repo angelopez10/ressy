@@ -22,7 +22,7 @@ import { PostHog } from 'posthog-node';
 import type { ServiceClient } from '@/lib/db/service';
 import type { createClient } from '@/lib/db/server';
 import { getPlan, isPlanId, type PlanId } from '@/lib/plans/config';
-import type { AnalyticsEvent, AnalyticsLocale, CommonProps, TrackPayload } from './events';
+import type { AnalyticsEvent, CommonProps, TrackPayload } from './events';
 import { sanitize } from './sanitize';
 
 /** Cualquiera de los dos clientes Supabase (RLS o service role). */
@@ -94,7 +94,7 @@ const CURRENCY_COUNTRY: Record<string, string> = {
 };
 
 /**
- * Carga las props comunes (`plan`, `locale`, `country`) de un negocio en una
+ * Carga las props comunes (`plan`, `country`) de un negocio en una
  * sola consulta. Todas no-PII. Se usa en los call sites de servidor para
  * enriquecer sin repetir queries. `business_id` lo agrega `trackServer`.
  */
@@ -102,11 +102,10 @@ export async function commonPropsFor(db: AnyDb, businessId: string): Promise<Com
   const props: CommonProps = {};
   try {
     const [{ data: biz }, { data: sub }] = await Promise.all([
-      db.from('businesses').select('currency, booking_locale').eq('id', businessId).maybeSingle(),
+      db.from('businesses').select('currency').eq('id', businessId).maybeSingle(),
       db.from('subscriptions').select('tier').eq('business_id', businessId).maybeSingle(),
     ]);
     if (biz) {
-      props.locale = biz.booking_locale === 'en' ? 'en' : 'es';
       const country = CURRENCY_COUNTRY[String(biz.currency).toLowerCase()];
       if (country) props.country = country;
     }
@@ -115,11 +114,6 @@ export async function commonPropsFor(db: AnyDb, businessId: string): Promise<Com
     /* enriquecimiento best-effort: el evento sale igual con lo que haya */
   }
   return props;
-}
-
-/** Coincide con el `AnalyticsLocale` a partir de un `booking_locale` crudo. */
-export function toAnalyticsLocale(raw: string | null | undefined): AnalyticsLocale {
-  return raw === 'en' ? 'en' : 'es';
 }
 
 /** Fuerza el flush pendiente (útil en tests / cierre de procesos). */

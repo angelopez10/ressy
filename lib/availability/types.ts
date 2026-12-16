@@ -40,6 +40,13 @@ export interface AvailabilityQuery {
   serviceId: string;
   /** Omitido = "cualquier profesional": basta con que un staff habilitado esté libre. */
   staffMemberId?: string;
+  /**
+   * Sucursal (multi-sucursal, solo Studio). Omitida = todas. Filtra el conjunto
+   * de profesionales candidatos ANTES del cálculo: el motor no cambia, solo
+   * recibe menos staff. Los profesionales sin sede asignada (`location_id` null)
+   * atienden en la sede principal y quedan fuera al pedir una sucursal concreta.
+   */
+  locationId?: string;
   /** UTC, inclusivo. */
   from: Date;
   /** UTC, exclusivo. */

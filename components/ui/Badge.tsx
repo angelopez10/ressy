@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
  * `estado de reserva → tono` vive en la capa de bookings, no en el primitivo.
  */
 const badgeVariants = cva(
-  'inline-flex items-center gap-1.5 rounded-button px-3 py-1 text-sm font-semibold whitespace-nowrap',
+  'inline-flex items-center gap-1.5 rounded-badge px-2 py-0.5 text-[13px] font-semibold whitespace-nowrap',
   {
     variants: {
       tone: {

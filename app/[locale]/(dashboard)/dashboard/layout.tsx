@@ -7,7 +7,6 @@ import { DashboardBanners } from '@/components/dashboard/DashboardBanners';
 import { SuspendedAccount } from '@/components/dashboard/SuspendedAccount';
 import { PostHogProvider } from '@/components/analytics/PostHogProvider';
 import { ImpersonationBar } from '@/components/admin/ImpersonationBar';
-import { LocaleSwitcher } from '@/components/LocaleSwitcher';
 import { ToastProvider } from '@/components/ui/Toast';
 import { getUser } from '@/lib/auth/session';
 import { getDashboardContext } from '@/lib/dashboard/context';
@@ -22,21 +21,14 @@ import { getPlanUsage } from '@/lib/plans/status';
  *  - cuenta suspendida por Ressy → pantalla dedicada, no rebote al onboarding;
  *  - impersonación de soporte → sin redirects, con barra roja y sin analytics.
  */
-export default async function DashboardLayout({
-  children,
-  params,
-}: {
-  children: ReactNode;
-  params: Promise<{ locale: string }>;
-}) {
-  const { locale } = await params;
+export default async function DashboardLayout({ children }: { children: ReactNode }) {
   const t = await getTranslations('dashboard');
 
   const user = await getUser();
-  if (!user) redirect(`/${locale}/login`);
+  if (!user) redirect('/login');
 
   const ctx = await getDashboardContext();
-  if (!ctx) redirect(`/${locale}/onboarding`);
+  if (!ctx) redirect('/onboarding');
 
   // Bajo impersonación de soporte no se aplican los redirects del dueño: el
   // admin necesita poder mirar un negocio a medio configurar o suspendido, que
@@ -49,16 +41,15 @@ export default async function DashboardLayout({
         <SuspendedAccount
           reason={ctx.business.suspendedReason}
           businessName={ctx.business.name}
-          locale={locale}
         />
       );
     }
-    if (!ctx.business.isPublished) redirect(`/${locale}/onboarding`);
+    if (!ctx.business.isPublished) redirect('/onboarding');
   }
 
   // Uso de reservas para el banner de tope. Solo importa cuando el plan tiene
   // límite finito (Free); en planes ∞ no se pasa nada al banner (evita Infinity).
-  const usage = await getPlanUsage(await getTenantDb(), ctx.business.id, ctx.tier);
+  const usage = await getPlanUsage(await getTenantDb(), ctx.business.id, ctx.tier, ctx.extraSeats);
   const bookingsBanner = Number.isFinite(usage.bookings.limit)
     ? { used: usage.bookings.used, limit: usage.bookings.limit, atLimit: usage.bookings.atLimit }
     : null;
@@ -79,14 +70,12 @@ export default async function DashboardLayout({
           userId={user.id}
           businessId={ctx.business.id}
           plan={ctx.tier}
-          locale={locale === 'en' ? 'en' : 'es'}
         />
       )}
       <div className="bg-surface-alt flex min-h-screen flex-col lg:flex-row">
         <DashboardSidebar businessName={ctx.business.name} planTier={ctx.tier} />
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="border-border bg-surface flex h-16 items-center justify-end gap-3 border-b px-4 sm:h-20 sm:px-6">
-            <LocaleSwitcher />
             <form action="/api/auth/signout" method="post">
               <button
                 type="submit"

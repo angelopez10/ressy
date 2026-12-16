@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { Sparkles, AlertTriangle, Clock } from 'lucide-react';
 import { Link } from '@/lib/i18n/navigation';
 import { track } from '@/lib/analytics';
+import { BOOKING_NUDGE_THRESHOLDS } from '@/lib/plans/config';
 import { cn } from '@/lib/utils';
 
 /**
@@ -28,8 +29,8 @@ export function DashboardBanners({
   const t = useTranslations('dashboard.banners');
 
   const showTrial = trial.isTrial && trial.daysLeft > 0;
-  // Umbral de aviso in-app: desde 18 de 25 (BOOKING_NUDGE_THRESHOLDS en config).
-  const showBookings = bookings != null && bookings.used >= 18;
+  // Primer umbral de aviso in-app — de la config, no un número suelto acá.
+  const showBookings = bookings != null && bookings.used >= BOOKING_NUDGE_THRESHOLDS[0];
 
   if (!showTrial && !showBookings) return null;
 

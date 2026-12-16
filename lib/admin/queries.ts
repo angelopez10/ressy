@@ -9,7 +9,7 @@ import 'server-only';
  *
  * De dónde sale cada cosa:
  *  - Dinero y estado (MRR, planes, negocios, pagos, alertas) → ESTA DB. Para
- *    plata, la fuente de verdad es la propia DB + Mercado Pago, nunca PostHog.
+ *    plata, la fuente de verdad es la propia DB + Paddle, nunca PostHog.
  *  - Comportamiento (embudos internos del onboarding, funnel de la booking
  *    page, cohortes) → PostHog, en la pantalla de Métricas (segunda pasada).
  *
@@ -22,7 +22,6 @@ import 'server-only';
  */
 
 import { createAdminDb } from './db';
-import { getUsdPerClp } from './env';
 import type { AdminActor } from './guard';
 import { planPriceTable } from './pricing';
 import {
@@ -51,7 +50,7 @@ export {
 // ---------------------------------------------------------------------------
 
 export interface OverviewStats {
-  mrr: { usd: number; clp: number; totalUsd: number; paying: number };
+  mrr: { usd: number; paying: number };
   businesses: { total: number; active: number; trialing: number; suspended: number };
   signups: { current: number; previous: number };
   funnel: { signups: number; onboarded: number; firstBooking: number };
@@ -65,7 +64,6 @@ export async function getOverviewStats(actor: AdminActor, range: RangeKey): Prom
 
   const { data, error } = await db.rpc('admin_overview_stats', {
     p_prices: planPriceTable() as never,
-    p_usd_per_clp: getUsdPerClp(),
     p_from: from.toISOString(),
     p_to: to.toISOString(),
   });
@@ -73,7 +71,7 @@ export async function getOverviewStats(actor: AdminActor, range: RangeKey): Prom
   if (error || !data) {
     console.error('[admin] admin_overview_stats falló', error?.message);
     return {
-      mrr: { usd: 0, clp: 0, totalUsd: 0, paying: 0 },
+      mrr: { usd: 0, paying: 0 },
       businesses: { total: 0, active: 0, trialing: 0, suspended: 0 },
       signups: { current: 0, previous: 0 },
       funnel: { signups: 0, onboarded: 0, firstBooking: 0 },
@@ -86,8 +84,6 @@ export async function getOverviewStats(actor: AdminActor, range: RangeKey): Prom
   return {
     mrr: {
       usd: Number(d.mrr?.usd ?? 0),
-      clp: Number(d.mrr?.clp ?? 0),
-      totalUsd: Number(d.mrr?.total_usd ?? 0),
       paying: Number(d.mrr?.paying ?? 0),
     },
     businesses: {
@@ -122,7 +118,6 @@ export interface PlatformAlerts {
   failedNotifications: number;
   lastWebhookAt: string | null;
   trialsEnding: number;
-  stalePendingPayments: number;
 }
 
 export async function getPlatformAlerts(actor: AdminActor): Promise<PlatformAlerts> {
@@ -135,7 +130,6 @@ export async function getPlatformAlerts(actor: AdminActor): Promise<PlatformAler
       failedNotifications: 0,
       lastWebhookAt: null,
       trialsEnding: 0,
-      stalePendingPayments: 0,
     };
   }
   const d = data as Record<string, unknown>;
@@ -144,7 +138,6 @@ export async function getPlatformAlerts(actor: AdminActor): Promise<PlatformAler
     failedNotifications: Number(d.failed_notifications ?? 0),
     lastWebhookAt: (d.last_webhook_at as string | null) ?? null,
     trialsEnding: Number(d.trials_ending ?? 0),
-    stalePendingPayments: Number(d.stale_pending_payments ?? 0),
   };
 }
 
@@ -218,8 +211,8 @@ export interface BusinessRow {
   createdAt: string;
   lastActivity: string;
   bookings: number;
+  /** USD. */
   mrrAmount: number;
-  mrrUsd: number;
   health: Health;
   state: BusinessState;
 }
@@ -255,7 +248,6 @@ export async function getBusinessesPage(
 
   const { data, error } = await db.rpc('admin_businesses_page', {
     p_prices: planPriceTable() as never,
-    p_usd_per_clp: getUsdPerClp(),
     p_search: filters.search || null,
     p_plan: filters.plan || null,
     p_status: filters.state || null,
@@ -289,7 +281,6 @@ export async function getBusinessesPage(
     lastActivity: r.last_activity,
     bookings: Number(r.bookings_count),
     mrrAmount: Number(r.mrr_amount),
-    mrrUsd: Number(r.mrr_usd),
     health: r.health as Health,
     state: r.state as BusinessState,
   }));
@@ -311,7 +302,6 @@ export interface BusinessDetail {
     category: string | null;
     timezone: string;
     currency: string;
-    bookingLocale: string;
     isPublished: boolean;
     suspendedAt: string | null;
     suspendedReason: string | null;
@@ -335,20 +325,10 @@ export interface BusinessDetail {
     completed: number;
   };
   weekly: { week: string; count: number }[];
-  payments: {
-    id: string;
-    kind: string;
-    amount: number;
-    currency: string;
-    provider: string;
-    status: string;
-    createdAt: string;
-  }[];
   milestones: {
     createdAt: string | null;
     firstBookingAt: string | null;
     lastBookingAt: string | null;
-    mpConnectedAt: string | null;
   };
   ops: { failedNotifications: number };
 }
@@ -383,7 +363,6 @@ export async function getBusinessDetail(
       category: (b.category as string | null) ?? null,
       timezone: String(b.timezone),
       currency: String(b.currency),
-      bookingLocale: String(b.booking_locale ?? 'es'),
       isPublished: Boolean(b.is_published),
       suspendedAt: (b.suspended_at as string | null) ?? null,
       suspendedReason: (b.suspended_reason as string | null) ?? null,
@@ -412,20 +391,10 @@ export async function getBusinessDetail(
       week: w.week,
       count: Number(w.count),
     })),
-    payments: ((d.payments ?? []) as Record<string, unknown>[]).map((p) => ({
-      id: String(p.id),
-      kind: String(p.kind),
-      amount: Number(p.amount),
-      currency: String(p.currency),
-      provider: String(p.provider),
-      status: String(p.status),
-      createdAt: String(p.created_at),
-    })),
     milestones: {
       createdAt: milestones.created_at ?? null,
       firstBookingAt: milestones.first_booking_at ?? null,
       lastBookingAt: milestones.last_booking_at ?? null,
-      mpConnectedAt: milestones.mp_connected_at ?? null,
     },
     ops: { failedNotifications: Number(ops.failed_notifications ?? 0) },
   };

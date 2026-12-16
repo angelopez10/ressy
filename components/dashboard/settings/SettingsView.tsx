@@ -7,6 +7,7 @@ import { Tabs } from '@/components/ui/Tabs';
 import { PageHeader } from '@/components/dashboard/PageHeader';
 import { WeeklyHoursEditor, type DayHours } from '@/components/dashboard/WeeklyHoursEditor';
 import { saveBusinessHours } from '@/lib/dashboard/hours.actions';
+import { canUseFeature, type BillingCycle } from '@/lib/plans/config';
 import type { PoliciesData } from '@/lib/dashboard/settings';
 import type { Enums } from '@/lib/db/types';
 import type { NotifSettingsDTO } from '@/lib/dashboard/notifications';
@@ -14,10 +15,10 @@ import { BusinessTab } from './BusinessTab';
 import { PoliciesTab } from './PoliciesTab';
 import { PageTab } from './PageTab';
 import { PlanTab, type UsageDTO as PlanUsageDTO, type PlanBillingDTO } from './PlanTab';
-import { PaymentsTab } from './PaymentsTab';
 import { NotificationsTab } from './NotificationsTab';
-import type { MpConnectionInfo } from '@/lib/payments/mercadopago/account';
-import type { DepositRow } from '@/lib/dashboard/payments';
+import { ApiTab, type ApiKeyRow, type WebhookRow } from './ApiTab';
+import { LocationsCard } from './LocationsCard';
+import type { LocationRow } from '@/lib/dashboard/locations.actions';
 
 export interface SettingsBusiness {
   id: string;
@@ -25,7 +26,6 @@ export interface SettingsBusiness {
   category: string | null;
   timezone: string;
   currency: string;
-  bookingLocale: 'es' | 'en';
   accentColor: string | null;
   logoUrl: string | null;
   address: string | null;
@@ -42,8 +42,9 @@ export function SettingsView({
   planUsage,
   trial,
   planBilling,
-  payments,
-  locale,
+  seats,
+  api,
+  locations,
   initialTab,
 }: {
   business: SettingsBusiness;
@@ -54,20 +55,18 @@ export function SettingsView({
   planUsage: { bookings: PlanUsageDTO; staff: PlanUsageDTO; whatsapp: PlanUsageDTO };
   trial: { isTrial: boolean; daysLeft: number };
   planBilling: PlanBillingDTO;
-  payments: {
-    connection: MpConnectionInfo;
-    deposits: DepositRow[];
-    canUseDeposits: boolean;
-    hasDepositsConfigured: boolean;
-  };
-  locale: string;
+  seats: { extra: number; cycle: BillingCycle };
+  api: { keys: ApiKeyRow[]; webhooks: WebhookRow[] };
+  locations: LocationRow[];
   initialTab: string;
 }) {
   const t = useTranslations('dashboard.settings');
   const { toast } = useToast();
   const [tab, setTab] = useState(initialTab);
 
-  const tabs = (['business', 'hours', 'policies', 'page', 'notifications', 'plan', 'payments'] as const).map((id) => ({
+  const tabs = (
+    ['business', 'hours', 'policies', 'page', 'notifications', 'plan', 'api'] as const
+  ).map((id) => ({
     id,
     label: t(`tabs.${id}`),
   }));
@@ -85,7 +84,12 @@ export function SettingsView({
       <Tabs tabs={tabs} value={tab} onChange={setTab} className="mb-6" />
 
       <div className="max-w-2xl">
-        {tab === 'business' && <BusinessTab business={business} />}
+        {tab === 'business' && (
+          <div className="flex flex-col gap-5">
+            <BusinessTab business={business} />
+            <LocationsCard locations={locations} canUse={canUseFeature(tier, 'multiLocation')} />
+          </div>
+        )}
         {tab === 'hours' && (
           <div className="flex flex-col gap-4">
             <div>
@@ -95,8 +99,8 @@ export function SettingsView({
             <WeeklyHoursEditor initial={hours} onSave={onSaveHours} />
           </div>
         )}
-        {tab === 'policies' && <PoliciesTab policies={policies} currency={business.currency} />}
-        {tab === 'page' && <PageTab business={business} locale={locale} />}
+        {tab === 'policies' && <PoliciesTab policies={policies} />}
+        {tab === 'page' && <PageTab business={business} />}
         {tab === 'notifications' && <NotificationsTab settings={notifSettings} tier={tier} />}
         {tab === 'plan' && (
           <PlanTab
@@ -106,15 +110,14 @@ export function SettingsView({
             staff={planUsage.staff}
             whatsapp={planUsage.whatsapp}
             billing={planBilling}
+            seats={seats}
           />
         )}
-        {tab === 'payments' && (
-          <PaymentsTab
-            connection={payments.connection}
-            deposits={payments.deposits}
-            canUseDeposits={payments.canUseDeposits}
-            hasDepositsConfigured={payments.hasDepositsConfigured}
-            locale={locale}
+        {tab === 'api' && (
+          <ApiTab
+            canUse={canUseFeature(tier, 'apiWebhooks')}
+            keys={api.keys}
+            webhooks={api.webhooks}
           />
         )}
       </div>

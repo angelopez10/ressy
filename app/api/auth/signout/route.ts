@@ -6,5 +6,5 @@ export async function POST(request: Request) {
   const db = await createClient();
   await db.auth.signOut();
   const { origin } = new URL(request.url);
-  return NextResponse.redirect(`${origin}/es/login`, { status: 303 });
+  return NextResponse.redirect(`${origin}/login`, { status: 303 });
 }

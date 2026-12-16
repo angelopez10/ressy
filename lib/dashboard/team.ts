@@ -11,6 +11,8 @@ export interface TeamMember {
   avatarUrl: string | null;
   canViewAll: boolean;
   serviceIds: string[];
+  /** Sucursal donde atiende. null = sede principal. */
+  locationId: string | null;
 }
 
 export interface ServiceOption {
@@ -23,7 +25,7 @@ export async function getTeam(businessId: string): Promise<TeamMember[]> {
   const [{ data: staff }, { data: links }] = await Promise.all([
     db
       .from('staff_members')
-      .select('id, name, role, avatar_url, can_view_all_bookings')
+      .select('id, name, role, avatar_url, can_view_all_bookings, location_id')
       .eq('business_id', businessId)
       .eq('is_active', true)
       .order('sort_order', { ascending: true }),
@@ -44,6 +46,7 @@ export async function getTeam(businessId: string): Promise<TeamMember[]> {
     avatarUrl: s.avatar_url,
     canViewAll: s.can_view_all_bookings,
     serviceIds: byStaff.get(s.id) ?? [],
+    locationId: s.location_id,
   }));
 }
 
