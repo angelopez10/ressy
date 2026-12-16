@@ -49,7 +49,7 @@ export function CalendarView({
 
       <div className="border-border bg-surface rounded-card min-h-0 flex-1 overflow-auto border">
         {isEmpty ? (
-          <CalendarEmptyState slug={bundle.business.slug} locale={locale} />
+          <CalendarEmptyState slug={bundle.business.slug} />
         ) : (
           <CalendarGrid bundle={bundle} locale={locale} nowIso={nowIso} onSelect={setSelected} />
         )}

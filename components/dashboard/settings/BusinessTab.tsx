@@ -8,19 +8,18 @@ import { Select } from '@/components/ui/Select';
 import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/Toast';
 import { saveBusinessInfo } from '@/lib/dashboard/settings.actions';
+import { TIMEZONES } from '@/lib/onboarding/countries';
 import type { SettingsBusiness } from './SettingsView';
 
-const CATEGORY_KEYS = ['barbershop', 'hair_salon', 'spa', 'clinic', 'fitness', 'tattoo', 'legal', 'other'];
-const TZ = [
-  'America/Santiago',
-  'America/Mexico_City',
-  'America/Bogota',
-  'America/Lima',
-  'America/Argentina/Buenos_Aires',
-  'America/New_York',
-  'America/Los_Angeles',
-  'Europe/Madrid',
-  'Europe/London',
+const CATEGORY_KEYS = [
+  'barbershop',
+  'hair_salon',
+  'spa',
+  'clinic',
+  'fitness',
+  'tattoo',
+  'legal',
+  'other',
 ];
 
 const field = 'flex flex-col gap-1.5';
@@ -38,7 +37,7 @@ export function BusinessTab({ business }: { business: SettingsBusiness }) {
   const [timezone, setTimezone] = useState(business.timezone);
   const [loading, setLoading] = useState(false);
 
-  const tzOptions = TZ.includes(timezone) ? TZ : [timezone, ...TZ];
+  const tzOptions = TIMEZONES.includes(timezone) ? TIMEZONES : [timezone, ...TIMEZONES];
 
   async function save() {
     setLoading(true);

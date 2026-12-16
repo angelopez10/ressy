@@ -8,8 +8,9 @@
  *
  * - Los `id` son ESTABLES (`free`/`solo`/`team`/`studio`) y coinciden con el
  *   enum `subscription_tier` en Postgres. Los nombres visibles van por i18n.
- * - Precios en unidad MAYOR para display (USD dólares, CLP pesos). El cobro real
- *   (Stripe) es de la sesión siguiente; aquí solo se modela.
+ * - Precios en dólares (USD), unidad MAYOR. Los planes se cobran en USD en todo el
+ *   mundo, sea cual sea la moneda en que el negocio cobra a sus clientes. El cobro
+ *   lo hace Paddle (`lib/payments/paddle`) con estos mismos números.
  * - Cliente-seguro a propósito (sin `server-only`): lo consumen server components
  *   y componentes `"use client"` de la landing/dashboard.
  *
@@ -19,26 +20,19 @@
 
 export type PlanId = 'free' | 'solo' | 'team' | 'studio';
 
-export type Currency = 'usd' | 'clp';
 export type BillingCycle = 'monthly' | 'yearly';
 
 /** ∞ en la tabla → sentinel numérico. Comparable con `used >= limit` (siempre false). */
 export const UNLIMITED = Number.POSITIVE_INFINITY;
 
-export interface PlanPricing {
-  /** Unidad mayor (dólares). */
-  usd: { monthly: number; yearly: number };
-  /** Unidad mayor (pesos chilenos, sin decimales). */
-  clp: { monthly: number; yearly: number };
-}
+/** Dólares por período. */
+export type PlanPricing = Record<BillingCycle, number>;
 
 export interface PlanLimits {
   /** Profesionales incluidos en el plan (asientos base). */
   staff: number;
   /** USD por asiento extra sobre el base (solo Studio). `null` = no admite extras. */
   extraSeatUsd: number | null;
-  /** CLP por asiento extra sobre el base (solo Studio). `null` = no admite extras. */
-  extraSeatClp: number | null;
   /** Servicios activos. `UNLIMITED` = ∞. */
   services: number;
   /** Reservas nuevas por mes calendario (tz del negocio). `UNLIMITED` = ∞. */
@@ -55,16 +49,10 @@ export type SupportLevel = 'community' | 'email' | 'email_priority' | 'chat_prio
 export interface PlanFeatures {
   /** Marca "Powered by Ressy" en la booking page. En Free es no removible. */
   poweredByRessy: boolean;
-  /** Dominio propio (solo Studio). */
-  customDomain: boolean;
   /** Recordatorios por email — en todos los planes. */
   emailReminders: boolean;
   /** Recordatorios por WhatsApp (deriva de `limits.whatsappPerMonth > 0`). */
   whatsapp: boolean;
-  /** Cobro de anticipos. */
-  deposits: boolean;
-  /** Política y cobro de no-show. */
-  noShowPolicy: boolean;
   /** Google Calendar 2 vías. */
   googleCalendar: boolean;
   crm: CrmLevel;
@@ -75,11 +63,6 @@ export interface PlanFeatures {
   /** API / webhooks (solo Studio). */
   apiWebhooks: boolean;
   support: SupportLevel;
-  /**
-   * Fee de plataforma sobre pagos online, en %. Solo MODELADO — el cobro real
-   * lo aplica la sesión de pagos. 1% en Free/Solo, 0% en Team/Studio.
-   */
-  platformFeePct: number;
 }
 
 export interface Plan {
@@ -112,22 +95,18 @@ export const PLANS: Record<PlanId, Plan> = {
     id: 'free',
     order: 0,
     popular: false,
-    pricing: { usd: { monthly: 0, yearly: 0 }, clp: { monthly: 0, yearly: 0 } },
+    pricing: { monthly: 0, yearly: 0 },
     limits: {
       staff: 1,
       extraSeatUsd: null,
-      extraSeatClp: null,
       services: 3,
       bookingsPerMonth: 25,
       whatsappPerMonth: 0,
     },
     features: {
       poweredByRessy: true,
-      customDomain: false,
       emailReminders: true,
       whatsapp: false,
-      deposits: false,
-      noShowPolicy: false,
       googleCalendar: false,
       crm: 'basic',
       reports: 'none',
@@ -135,29 +114,24 @@ export const PLANS: Record<PlanId, Plan> = {
       multiLocation: false,
       apiWebhooks: false,
       support: 'community',
-      platformFeePct: 1,
     },
   },
   solo: {
     id: 'solo',
     order: 1,
     popular: false,
-    pricing: { usd: { monthly: 9, yearly: 90 }, clp: { monthly: 9900, yearly: 99000 } },
+    pricing: { monthly: 9, yearly: 90 },
     limits: {
       staff: 1,
       extraSeatUsd: null,
-      extraSeatClp: null,
       services: UNLIMITED,
       bookingsPerMonth: UNLIMITED,
       whatsappPerMonth: 100,
     },
     features: {
       poweredByRessy: false,
-      customDomain: false,
       emailReminders: true,
       whatsapp: true,
-      deposits: true,
-      noShowPolicy: false,
       googleCalendar: true,
       crm: 'full',
       reports: 'basic',
@@ -165,29 +139,24 @@ export const PLANS: Record<PlanId, Plan> = {
       multiLocation: false,
       apiWebhooks: false,
       support: 'email',
-      platformFeePct: 1,
     },
   },
   team: {
     id: 'team',
     order: 2,
     popular: true,
-    pricing: { usd: { monthly: 19, yearly: 190 }, clp: { monthly: 19900, yearly: 199000 } },
+    pricing: { monthly: 19, yearly: 190 },
     limits: {
       staff: 5,
       extraSeatUsd: null,
-      extraSeatClp: null,
       services: UNLIMITED,
       bookingsPerMonth: UNLIMITED,
       whatsappPerMonth: 500,
     },
     features: {
       poweredByRessy: false,
-      customDomain: false,
       emailReminders: true,
       whatsapp: true,
-      deposits: true,
-      noShowPolicy: true,
       googleCalendar: true,
       crm: 'full',
       reports: 'advanced',
@@ -195,29 +164,24 @@ export const PLANS: Record<PlanId, Plan> = {
       multiLocation: false,
       apiWebhooks: false,
       support: 'email_priority',
-      platformFeePct: 0,
     },
   },
   studio: {
     id: 'studio',
     order: 3,
     popular: false,
-    pricing: { usd: { monthly: 29, yearly: 290 }, clp: { monthly: 29900, yearly: 299000 } },
+    pricing: { monthly: 29, yearly: 290 },
     limits: {
       staff: 15,
       extraSeatUsd: 3,
-      extraSeatClp: 2900,
       services: UNLIMITED,
       bookingsPerMonth: UNLIMITED,
       whatsappPerMonth: 2000,
     },
     features: {
       poweredByRessy: false,
-      customDomain: true,
       emailReminders: true,
       whatsapp: true,
-      deposits: true,
-      noShowPolicy: true,
       googleCalendar: true,
       crm: 'full',
       reports: 'advanced_csv',
@@ -225,7 +189,6 @@ export const PLANS: Record<PlanId, Plan> = {
       multiLocation: true,
       apiWebhooks: true,
       support: 'chat_priority',
-      platformFeePct: 0,
     },
   },
 };
@@ -260,36 +223,21 @@ export function canUseFeature(
 ): boolean {
   const value = getPlan(id).features[key];
   if (typeof value === 'boolean') return value;
-  if (typeof value === 'number') return value > 0; // p. ej. platformFeePct: “tiene fee”
+  if (typeof value === 'number') return value > 0;
   // Niveles string: 'none' = no la tiene; cualquier otro = sí.
   return value !== 'none';
 }
 
-/** Precio en unidad mayor para la moneda y ciclo pedidos. */
-export function priceFor(
-  id: PlanId | string | null | undefined,
-  currency: Currency,
-  cycle: BillingCycle,
-): number {
-  return getPlan(id).pricing[currency][cycle];
+/** Precio del plan en dólares para el ciclo pedido. */
+export function priceFor(id: PlanId | string | null | undefined, cycle: BillingCycle): number {
+  return getPlan(id).pricing[cycle];
 }
 
-/**
- * Precio de plan (unidad MAYOR) → string localizado para las cards de pricing.
- *
- * - `useGrouping: 'always'`: el `es` genérico (España) no agrupa 1000–9999, así
- *   que 9900 salía "9900" al lado de "19.900". Agrupar siempre da consistencia
- *   entre cards y el look de es-CL. Mismo criterio que `lib/booking/format.ts`.
- * - `narrowSymbol`: "$19.900" en vez de "19.900 CLP". El código de moneda es lo
- *   que desbordaba la card en el número grande; va en la línea secundaria.
- * - `es` → `es-CL`: el `es` genérico pospone el símbolo ("9.900 $"); el mercado
- *   principal es Chile, donde va antepuesto ("$9.900"), como en el mockup.
- */
-export function formatPlanPrice(amount: number, currency: Currency, locale: string): string {
-  const displayLocale = locale.toLowerCase().startsWith('es') ? 'es-CL' : locale;
-  return new Intl.NumberFormat(displayLocale, {
+/** Precio de plan en dólares → "$29". El código "USD" va en la línea secundaria de las cards. */
+export function formatPlanPrice(amount: number): string {
+  return new Intl.NumberFormat('en', {
     style: 'currency',
-    currency: currency.toUpperCase(),
+    currency: 'USD',
     currencyDisplay: 'narrowSymbol',
     maximumFractionDigits: 0,
     useGrouping: 'always',
@@ -323,7 +271,7 @@ export function planForLimit(key: keyof PlanLimits, needed: number): PlanId | nu
 
 /**
  * El plan MÁS BARATO que habilita una feature. Alimenta "mejora a X para
- * desbloquear no-show / dominio propio / …". `null` si ninguno la tiene.
+ * desbloquear no-show / multi-sucursal / …". `null` si ninguno la tiene.
  */
 export function planForFeature(key: keyof PlanFeatures): PlanId | null {
   for (const id of PLAN_ORDER) {
@@ -335,4 +283,49 @@ export function planForFeature(key: keyof PlanFeatures): PlanId | null {
 /** Índice en el orden canónico (para comparar upgrades/downgrades). */
 export function planRank(id: PlanId): number {
   return PLAN_ORDER.indexOf(id);
+}
+
+// ---------------------------------------------------------------------------
+// Asientos extra (solo Studio)
+// ---------------------------------------------------------------------------
+
+/** ¿El plan admite comprar profesionales por sobre su base? */
+export function allowsExtraSeats(id: PlanId | string | null | undefined): boolean {
+  return getPlan(id).limits.extraSeatUsd !== null;
+}
+
+/**
+ * Precio (unidad MAYOR) de UN asiento extra por período mensual. `0` si el plan
+ * no admite extras. El ciclo anual cobra 10 meses, igual que el plan base.
+ */
+export function seatPrice(
+  id: PlanId | string | null | undefined,
+  cycle: BillingCycle = 'monthly',
+): number {
+  const monthly = getPlan(id).limits.extraSeatUsd ?? 0;
+  return cycle === 'yearly' ? monthly * 10 : monthly;
+}
+
+/**
+ * Tope real de profesionales: base del plan + asientos extra comprados. Los
+ * extras solo cuentan en planes que los admiten, para que un downgrade no
+ * arrastre asientos pagados de un plan anterior.
+ */
+export function staffLimitWithSeats(
+  id: PlanId | string | null | undefined,
+  extraSeats: number,
+): number {
+  const base = getLimit(id, 'staff');
+  if (!allowsExtraSeats(id)) return base;
+  return base + Math.max(0, extraSeats);
+}
+
+/** Total a cobrar (unidad MAYOR) por el plan + sus asientos extra. */
+export function priceWithSeats(
+  id: PlanId | string | null | undefined,
+  cycle: BillingCycle,
+  extraSeats: number,
+): number {
+  const seats = allowsExtraSeats(id) ? Math.max(0, extraSeats) : 0;
+  return priceFor(id, cycle) + seats * seatPrice(id, cycle);
 }

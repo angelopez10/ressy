@@ -1,130 +1,74 @@
 'use client';
 
-import { CalendarDays, Clock, Info, Scissors, User } from 'lucide-react';
+import type { Locale } from '@/lib/i18n/routing';
 import { useTranslations } from 'next-intl';
-import { depositAmount, formatLongDate, formatMoney, formatSlotTime } from '@/lib/booking/format';
-import type {
-  BookingBusinessDTO,
-  BookingPoliciesDTO,
-  BookingServiceDTO,
-  BookingStaffDTO,
-  SlotDTO,
-} from '@/lib/booking/types';
-import { BusinessHeader } from './BusinessHeader';
+import { formatLongDate, formatMoney, formatSlotTime } from '@/lib/booking/format';
+import type { BookingBusinessDTO, BookingServiceDTO, SlotDTO } from '@/lib/booking/types';
+import { MiniAgenda } from './MiniAgenda';
 
 /**
- * Rail lateral del desktop (mockup): DOS cards — la portada del negocio y "Tu
- * reserva", un resumen que se llena a medida que el cliente elige servicio,
- * profesional y horario, con el total y el anticipo a pagar hoy. Oculto en móvil.
+ * Panel lateral del desktop: la reserva tomando forma. Al elegir hora, el bloque
+ * cae en su lugar del día. En móvil no va: ahí las filas ya resueltas del flujo
+ * cumplen el mismo papel.
  */
 export function BookingAside({
   business,
-  policies,
   service,
-  staff,
-  anyStaff,
+  proName,
   slot,
   locale,
 }: {
   business: BookingBusinessDTO;
-  policies: BookingPoliciesDTO;
   service: BookingServiceDTO | null;
-  staff: BookingStaffDTO | null;
-  /** true = eligió "cualquier profesional". */
-  anyStaff: boolean;
+  /** null = todavía no elige. */
+  proName: string | null;
   slot: SlotDTO | null;
-  locale: 'es' | 'en';
+  locale: Locale;
 }) {
-  const t = useTranslations('booking');
+  const t = useTranslations('booking.summary');
   const start = slot ? new Date(slot.startsAtIso) : null;
-  const deposit = service ? depositAmount(policies, service.priceAmount) : 0;
 
   return (
-    <aside className="hidden lg:flex lg:flex-col lg:gap-6">
-      {/* Card 1 — perfil del negocio. */}
-      <div className="border-border rounded-card bg-surface overflow-hidden border pb-5">
-        <BusinessHeader business={business} />
-      </div>
+    <aside className="hidden lg:block">
+      <div className="border-border rounded-card border p-6">
+        <h2 className="text-ink text-lg font-semibold tracking-tight">{t('title')}</h2>
 
-      {/* Card 2 — Tu reserva (aparece al elegir servicio). */}
-      {service && (
-        <div className="border-border rounded-card bg-surface border p-5">
-          <p className="text-ink-tertiary mb-4 text-xs font-semibold tracking-wide uppercase">
-            {t('summary.title')}
-          </p>
-
-          <div className="flex flex-col gap-3">
-            <SummaryRow icon={<Scissors className="size-4" />} label={t('confirm.service')}>
-              {service.name}
-            </SummaryRow>
-            {(staff || anyStaff) && (
-              <SummaryRow icon={<User className="size-4" />} label={t('confirm.professional')}>
-                {staff ? staff.name : t('staff.any')}
-              </SummaryRow>
-            )}
-            {start && (
-              <>
-                <SummaryRow icon={<CalendarDays className="size-4" />} label={t('confirm.date')}>
-                  <span className="capitalize">
-                    {formatLongDate(start, business.timezone, locale)}
-                  </span>
-                </SummaryRow>
-                <SummaryRow icon={<Clock className="size-4" />} label={t('confirm.time')}>
+        {!service ? (
+          <p className="text-ink-secondary mt-1 text-sm">{t('empty')}</p>
+        ) : (
+          <>
+            <div className="mt-4">
+              <p className="text-ink font-medium">{service.name}</p>
+              {proName && <p className="text-ink-secondary text-sm">{proName}</p>}
+              {start && (
+                <p className="text-ink-secondary text-sm first-letter:uppercase">
+                  {formatLongDate(start, business.timezone, locale)},{' '}
                   {formatSlotTime(start, business.timezone, locale)}
-                </SummaryRow>
-              </>
+                </p>
+              )}
+            </div>
+
+            {start && (
+              <MiniAgenda
+                start={start}
+                durationMin={service.durationMin}
+                timezone={business.timezone}
+                locale={locale}
+                title={service.name}
+                detail={proName ?? ''}
+                className="mt-4"
+              />
             )}
-          </div>
 
-          <div className="border-border my-4 border-t" />
-
-          <div className="text-ink flex items-center justify-between">
-            <span className="text-ink-secondary">{t('summary.total')}</span>
-            <span className="font-bold">
-              {formatMoney(service.priceAmount, business.currency, locale)}
-            </span>
-          </div>
-
-          {deposit > 0 && (
-            <>
-              <div className="mt-1.5 flex items-center justify-between">
-                <span className="text-ink-secondary">
-                  {policies.depositType === 'percent' && policies.depositPercent != null
-                    ? t('summary.depositToday', { percent: policies.depositPercent })
-                    : t('summary.depositFixed')}
-                </span>
-                <span className="text-accent font-bold">
-                  {formatMoney(deposit, business.currency, locale)}
-                </span>
+            <dl className="border-border mt-5 flex flex-col gap-1.5 border-t pt-4">
+              <div className="text-ink flex justify-between gap-4 font-semibold">
+                <dt>{t('total')}</dt>
+                <dd>{formatMoney(service.priceAmount, business.currency, locale)}</dd>
               </div>
-              <p className="text-ink-tertiary mt-3 flex items-start gap-1.5 text-xs">
-                <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                {t('summary.restNote')}
-              </p>
-            </>
-          )}
-        </div>
-      )}
+            </dl>
+          </>
+        )}
+      </div>
     </aside>
-  );
-}
-
-function SummaryRow({
-  icon,
-  label,
-  children,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="text-small flex items-center justify-between gap-3">
-      <span className="text-ink-secondary flex items-center gap-2">
-        <span className="flex size-5 shrink-0 items-center justify-center">{icon}</span>
-        {label}
-      </span>
-      <span className="text-ink min-w-0 truncate text-right font-medium">{children}</span>
-    </div>
   );
 }

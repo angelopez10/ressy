@@ -116,14 +116,16 @@ export function SupportActions({
         {children}
 
         <label className="mt-3 block">
-          <span className="text-ink-secondary text-[12px] font-semibold">Motivo (queda en el log)</span>
+          <span className="text-ink-secondary text-[12px] font-semibold">
+            Reason (saved in the log)
+          </span>
           <textarea
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             rows={2}
             autoFocus
             className="border-border focus:border-accent mt-1 w-full rounded-[10px] border bg-white px-3 py-2 text-[13px] outline-none"
-            placeholder="Ej: pidió más tiempo por mail, ticket #42"
+            placeholder="E.g. asked for more time by email, ticket #42"
           />
         </label>
 
@@ -140,7 +142,7 @@ export function SupportActions({
             disabled={pending || reason.trim().length < 3}
             className={`rounded-full px-4 py-2 text-[13px] font-bold text-white disabled:opacity-50 ${danger ? 'bg-warning' : 'bg-accent'}`}
           >
-            {pending ? 'Aplicando…' : confirmLabel}
+            {pending ? 'Applying…' : confirmLabel}
           </button>
           <button
             type="button"
@@ -148,7 +150,7 @@ export function SupportActions({
             disabled={pending}
             className="text-ink-secondary hover:text-ink px-3 py-2 text-[13px] font-semibold"
           >
-            Cancelar
+            Cancel
           </button>
         </div>
       </div>
@@ -159,22 +161,22 @@ export function SupportActions({
     <div className="flex flex-col gap-4">
       {/* --- Operaciones seguras --- */}
       <div className="border-border bg-surface rounded-2xl border p-5">
-        <h2 className="text-ink text-[15px] font-bold">Acciones de soporte</h2>
+        <h2 className="text-ink text-[15px] font-bold">Support actions</h2>
         <p className="text-ink-secondary mt-0.5 mb-3.5 text-[12px]">
-          Operaciones seguras sobre esta cuenta.
+          Safe operations on this account.
         </p>
 
         <div className="flex flex-col gap-2.5">
           {open === 'impersonate' ? (
             <Confirm
-              title={`Impersonar ${businessName}`}
-              body="Vas a ver su dashboard en SOLO LECTURA durante 30 minutos, con una barra roja visible todo el tiempo. Queda registrado quién, cuándo y por qué."
-              confirmLabel="Impersonar"
+              title={`Impersonate ${businessName}`}
+              body="You'll see their dashboard in READ ONLY mode for 30 minutes, with a red bar visible the whole time. Who, when and why are recorded."
+              confirmLabel="Impersonate"
               onConfirm={() =>
                 run(
                   () => impersonateBusiness({ businessId, reason }),
                   () => {
-                    router.push('/es/dashboard');
+                    router.push('/dashboard');
                     router.refresh();
                   },
                 )
@@ -188,24 +190,24 @@ export function SupportActions({
                 className="bg-accent hover:bg-accent-hover flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-[13.5px] font-semibold text-white transition-colors"
               >
                 <UserCheck className="size-4" aria-hidden="true" />
-                Impersonar cuenta
+                Impersonate account
               </button>
               <p className="text-ink-tertiary -mt-0.5 flex items-center gap-1.5 text-[11px]">
                 <Info className="size-3" aria-hidden="true" />
-                Solo lectura · queda en el log de auditoría.
+                Read only · saved in the audit log.
               </p>
             </>
           )}
 
           {open === 'trial' ? (
             <Confirm
-              title="Extender el trial"
-              body="Suma días al final del trial. Si ya venció, se cuenta desde ahora."
-              confirmLabel="Extender"
+              title="Extend the trial"
+              body="Adds days to the end of the trial. If it already ended, they count from now."
+              confirmLabel="Extend"
               onConfirm={() => run(() => extendTrial({ businessId, days: Number(days) }))}
             >
               <label className="mt-3 block">
-                <span className="text-ink-secondary text-[12px] font-semibold">Días</span>
+                <span className="text-ink-secondary text-[12px] font-semibold">Days</span>
                 <input
                   type="number"
                   min={1}
@@ -219,20 +221,20 @@ export function SupportActions({
           ) : (
             <button type="button" onClick={() => setOpen('trial')} className={safeBtn}>
               <CalendarPlus className="text-ink-secondary size-4" aria-hidden="true" />
-              Extender trial
+              Extend trial
             </button>
           )}
 
           {canDoDestructive ? (
             open === 'plan' ? (
               <Confirm
-                title="Cambiar el plan a mano"
-                body="Cambia el plan en Ressy. NO modifica el cobro en Mercado Pago: si el negocio paga, hay que ajustar la suscripción por separado."
-                confirmLabel="Cambiar plan"
+                title="Change the plan manually"
+                body="Changes the plan in Ressy. It does NOT change billing in Paddle: if the business is paying, adjust the subscription separately."
+                confirmLabel="Change plan"
                 onConfirm={() => run(() => changePlan({ businessId, tier, reason }))}
               >
                 <label className="mt-3 block">
-                  <span className="text-ink-secondary text-[12px] font-semibold">Nuevo plan</span>
+                  <span className="text-ink-secondary text-[12px] font-semibold">New plan</span>
                   <select
                     value={tier}
                     onChange={(e) => setTier(e.target.value)}
@@ -241,7 +243,7 @@ export function SupportActions({
                     {TIERS.map((t) => (
                       <option key={t.id} value={t.id}>
                         {t.label}
-                        {t.id === currentTier ? ' (actual)' : ''}
+                        {t.id === currentTier ? ' (current)' : ''}
                       </option>
                     ))}
                   </select>
@@ -250,7 +252,7 @@ export function SupportActions({
             ) : (
               <button type="button" onClick={() => setOpen('plan')} className={safeBtn}>
                 <RefreshCw className="text-ink-secondary size-4" aria-hidden="true" />
-                Cambiar plan manualmente
+                Change plan manually
               </button>
             )
           ) : null}
@@ -262,23 +264,23 @@ export function SupportActions({
         <div className="rounded-2xl border border-[#F3D3CB] bg-white p-5">
           <p className="text-warning flex items-center gap-2 text-[13px] font-extrabold tracking-wide">
             <AlertTriangle className="size-4" aria-hidden="true" />
-            ZONA SENSIBLE
+            DANGER ZONE
           </p>
           <p className="text-ink-secondary mt-0.5 mb-3.5 text-[12px]">
-            Acciones destructivas. Requieren confirmación y motivo.
+            Destructive actions. They need confirmation and a reason.
           </p>
 
           <div className="flex flex-col gap-2.5">
             {open === 'suspend' ? (
               <Confirm
                 danger
-                title={isSuspended ? `Reactivar ${businessName}` : `Suspender ${businessName}`}
+                title={isSuspended ? `Reactivate ${businessName}` : `Suspend ${businessName}`}
                 body={
                   isSuspended
-                    ? 'Vuelve a publicar su booking page tal como estaba antes de la suspensión.'
-                    : 'Su booking page queda FUERA DE LÍNEA de inmediato y deja de recibir reservas. El dueño ve una pantalla explicando por qué.'
+                    ? 'Puts their booking page back the way it was before the suspension.'
+                    : 'Their booking page goes OFFLINE right away and stops taking bookings. The owner sees a screen explaining why.'
                 }
-                confirmLabel={isSuspended ? 'Reactivar' : 'Suspender'}
+                confirmLabel={isSuspended ? 'Reactivate' : 'Suspend'}
                 onConfirm={() =>
                   run(() => setSuspended({ businessId, suspended: !isSuspended, reason }))
                 }
@@ -290,29 +292,29 @@ export function SupportActions({
                 ) : (
                   <PauseCircle className="size-4" aria-hidden="true" />
                 )}
-                {isSuspended ? 'Reactivar cuenta' : 'Suspender cuenta'}
+                {isSuspended ? 'Reactivate account' : 'Suspend account'}
               </button>
             )}
 
             {open === 'cancel' ? (
               <Confirm
                 danger
-                title="Cancelar la suscripción"
-                body="Marca la suscripción para bajar a Free al final del período pagado. No corta el acceso hoy ni reembolsa nada."
-                confirmLabel="Cancelar suscripción"
+                title="Cancel the subscription"
+                body="Sets the subscription to drop to Free at the end of the paid period. It doesn't cut access today or refund anything."
+                confirmLabel="Cancel subscription"
                 onConfirm={() => run(() => cancelSubscription({ businessId, reason }))}
               />
             ) : (
               <button type="button" onClick={() => setOpen('cancel')} className={dangerBtn}>
                 <XCircle className="size-4" aria-hidden="true" />
-                Cancelar suscripción
+                Cancel subscription
               </button>
             )}
           </div>
         </div>
       ) : (
         <p className="text-ink-tertiary px-1 text-[12px]">
-          Suspender, cancelar y cambiar planes están reservados al rol <strong>owner</strong>.
+          Only the <strong>owner</strong> role can suspend, cancel or change plans.
         </p>
       )}
     </div>

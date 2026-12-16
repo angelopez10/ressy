@@ -1,16 +1,21 @@
 'use client';
 
+import type { Locale } from '@/lib/i18n/routing';
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Globe } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { DateTime, Info } from 'luxon';
 import { useTranslations } from 'next-intl';
 import { fetchSlots } from '@/lib/booking/actions';
-import { businessDayKey, formatSlotTime, timezoneLabel } from '@/lib/booking/format';
+import {
+  businessDayKey,
+  formatMediumDate,
+  formatSlotTime,
+  timezoneLabel,
+} from '@/lib/booking/format';
 import type {
   BookingBusinessDTO,
-  BookingPoliciesDTO,
-  BookingServiceDTO,
   BookingFailure,
+  BookingServiceDTO,
   SlotDTO,
 } from '@/lib/booking/types';
 import { Button } from '@/components/ui/Button';
@@ -18,29 +23,44 @@ import { cn } from '@/lib/utils';
 
 interface Props {
   business: BookingBusinessDTO;
-  policies: BookingPoliciesDTO;
   service: BookingServiceDTO;
   staffMemberId: string | null;
-  locale: 'es' | 'en';
+  /** Sucursal elegida (multi-sucursal). null = todas / sede única. */
+  locationId: string | null;
+  locale: Locale;
   conflict: BookingFailure | null;
+  /** Texto del botón final; al reagendar, ese botón ya confirma el cambio. */
+  confirmLabel?: string;
+  submitting?: boolean;
   onPick: (slot: SlotDTO) => void;
+}
+
+const PARTS = ['morning', 'afternoon', 'evening'] as const;
+
+/** Mañana hasta las 12, tarde hasta las 19, noche después. Hora del negocio. */
+function partOfDay(hour: number): (typeof PARTS)[number] {
+  if (hour < 12) return 'morning';
+  return hour < 19 ? 'afternoon' : 'evening';
 }
 
 /**
  * Paso 3: fecha y hora. Trae los slots del mes visible en UNA llamada al motor
- * (server action), los agrupa por día en la tz del negocio para marcar los días
- * con disponibilidad (punto de acento) y deshabilitar los que no la tienen, y
- * autoselecciona HOY (o el primer día disponible) para mostrar sus horas sin que
- * el cliente tenga que tocar el calendario. Toda hora se formatea en la timezone
- * del negocio con su label visible (CLAUDE.md §3). En desktop el calendario y las
- * horas van lado a lado (mockup de escritorio).
+ * (server action) y los agrupa por día en la tz del negocio. Autoselecciona HOY (o
+ * el primer día disponible) para mostrar horas sin tocar el calendario. Toda hora
+ * se formatea en la timezone del negocio con su label visible (CLAUDE.md §3).
+ *
+ * La barra bajo cada día dice cuántas horas le quedan respecto al día más libre
+ * del mes: se ve de un vistazo dónde hay espacio.
  */
 export function DateTimeStep({
   business,
   service,
   staffMemberId,
+  locationId,
   locale,
   conflict,
+  confirmLabel,
+  submitting = false,
   onPick,
 }: Props) {
   const t = useTranslations('booking.datetime');
@@ -52,14 +72,16 @@ export function DateTimeStep({
   const [slotsByDay, setSlotsByDay] = useState<Map<string, SlotDTO[]>>(new Map());
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [selected, setSelected] = useState<SlotDTO | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [attempt, setAttempt] = useState(0);
 
   const currentMonth = DateTime.now().setZone(tz).startOf('month');
   const canGoPrev = month > currentMonth;
+  const nextMonthLabel = month.plus({ months: 1 }).setLocale(locale).toFormat('LLLL');
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
+    setStatus('loading');
     const from = month.toUTC().toISO()!;
     const to = month.endOf('month').plus({ days: 1 }).startOf('day').toUTC().toISO()!;
 
@@ -67,6 +89,7 @@ export function DateTimeStep({
       businessId: business.id,
       serviceId: service.id,
       staffMemberId,
+      locationId,
       fromIso: from,
       toIso: to,
     })
@@ -86,42 +109,39 @@ export function DateTimeStep({
             : ([...grouped.keys()].sort()[0] ?? null);
         setSelectedDay(firstDay);
         setSelected(null);
-        setLoading(false);
+        setStatus('ready');
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (!active) return;
+        // Un fallo de red NO es "no hay horas": decirlo así pierde la reserva.
+        console.error('[booking:slots] no se pudieron cargar los horarios', {
+          businessId: business.id,
+          error,
+        });
         setSlotsByDay(new Map());
         setSelectedDay(null);
-        setLoading(false);
+        setSelected(null);
+        setStatus('failed');
       });
 
     return () => {
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [business.id, service.id, staffMemberId, month, tz]);
+  }, [business.id, service.id, staffMemberId, locationId, month, tz, attempt]);
 
   const daySlots = selectedDay ? (slotsByDay.get(selectedDay) ?? []) : [];
-  const monthEmpty = !loading && slotsByDay.size === 0;
+  const goNext = () => setMonth((m) => m.plus({ months: 1 }));
 
   return (
-    <div className="flex flex-1 flex-col px-5 pt-2 pb-28 lg:pb-8">
-      <h1 className="text-ink text-h3">{t('title')}</h1>
-      <p className="text-ink-secondary text-small mt-1 mb-4 flex items-center gap-1.5">
-        <Globe className="size-3.5" aria-hidden="true" />
-        {timezoneLabel(tz, month.toJSDate(), locale)}
-      </p>
-
+    <div>
       {conflict && (
-        <p
-          role="alert"
-          className="bg-warning-soft text-warning rounded-input text-small mb-4 px-4 py-3"
-        >
+        <p role="alert" className="bg-warning-soft text-warning rounded-input mb-5 px-4 py-3">
           {conflict === 'slot_taken' ? errT('slotTaken') : errT('slotUnavailable')}
         </p>
       )}
 
-      <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
+      <div className="grid gap-x-10 gap-y-7 md:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
         <MonthCalendar
           month={month}
           todayKey={todayKey}
@@ -130,42 +150,77 @@ export function DateTimeStep({
           selectedDay={selectedDay}
           canGoPrev={canGoPrev}
           onPrev={() => setMonth((m) => m.minus({ months: 1 }))}
-          onNext={() => setMonth((m) => m.plus({ months: 1 }))}
+          onNext={goNext}
           onSelectDay={(key) => {
             setSelectedDay(key);
             setSelected(null);
           }}
         />
 
-        <div className="lg:min-h-[280px]">
-          <h2 className="text-ink mt-6 mb-3 text-base font-semibold lg:mt-0">{t('available')}</h2>
-
-          {loading ? (
+        <div className="md:min-h-80">
+          {status === 'loading' ? (
             <SlotSkeleton />
-          ) : monthEmpty || daySlots.length === 0 ? (
-            <p className="text-ink-secondary rounded-card border-border text-small border border-dashed p-6 text-center">
-              {t('none')}
-            </p>
+          ) : status === 'failed' ? (
+            <div role="alert">
+              <p className="text-ink">{t('failed')}</p>
+              <Button
+                size="sm"
+                variant="secondary"
+                className="mt-3"
+                onClick={() => setAttempt((n) => n + 1)}
+              >
+                {t('retry')}
+              </Button>
+            </div>
+          ) : daySlots.length === 0 ? (
+            <div>
+              <p className="text-ink">{t('none')}</p>
+              <Button size="sm" variant="secondary" className="mt-3" onClick={goNext}>
+                {t('seeMonth', { month: nextMonthLabel })}
+              </Button>
+            </div>
           ) : (
-            <div className="grid grid-cols-3 gap-2.5">
-              {daySlots.map((s) => {
-                const isSelected = selected?.startsAtIso === s.startsAtIso;
+            <div key={selectedDay} className="animate-fade-in">
+              <h3 className="text-ink font-semibold first-letter:uppercase">
+                {DateTime.fromISO(selectedDay!, { zone: tz })
+                  .setLocale(locale)
+                  .toLocaleString({ weekday: 'long', day: 'numeric', month: 'long' })}
+              </h3>
+              <p className="text-ink-secondary text-sm">
+                {timezoneLabel(tz, new Date(daySlots[0]!.startsAtIso))}
+              </p>
+
+              {PARTS.map((part) => {
+                const slots = daySlots.filter(
+                  (s) => partOfDay(DateTime.fromISO(s.startsAtIso, { zone: tz }).hour) === part,
+                );
+                if (slots.length === 0) return null;
                 return (
-                  <button
-                    key={s.startsAtIso}
-                    type="button"
-                    data-testid="slot-chip"
-                    onClick={() => setSelected(s)}
-                    aria-pressed={isSelected}
-                    className={cn(
-                      'rounded-input text-small border py-3 font-semibold transition-colors',
-                      isSelected
-                        ? 'border-accent bg-accent text-accent-foreground'
-                        : 'border-border text-ink hover:border-ink-tertiary',
-                    )}
-                  >
-                    {formatSlotTime(new Date(s.startsAtIso), tz, locale)}
-                  </button>
+                  <div key={part} className="mt-5">
+                    <p className="text-ink-secondary mb-2 text-sm">{t(part)}</p>
+                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-3">
+                      {slots.map((s) => {
+                        const isSelected = selected?.startsAtIso === s.startsAtIso;
+                        return (
+                          <button
+                            key={s.startsAtIso}
+                            type="button"
+                            data-testid="slot-chip"
+                            onClick={() => setSelected(s)}
+                            aria-pressed={isSelected}
+                            className={cn(
+                              'rounded-button h-11 border text-[15px] font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97]',
+                              isSelected
+                                ? 'border-accent-hover bg-accent-hover text-accent-foreground'
+                                : 'border-ink/15 text-ink hover:border-accent hover:bg-accent-soft',
+                            )}
+                          >
+                            {formatSlotTime(new Date(s.startsAtIso), tz, locale)}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 );
               })}
             </div>
@@ -173,25 +228,28 @@ export function DateTimeStep({
         </div>
       </div>
 
-      {/* CTA: barra fija abajo en móvil; inline al pie en desktop. */}
-      <div
-        className={cn(
-          'from-surface pointer-events-none fixed inset-x-0 bottom-0 mx-auto max-w-[460px] bg-gradient-to-t from-70% to-transparent px-5 pt-6 pb-6',
-          'lg:static lg:mx-0 lg:max-w-none lg:bg-none lg:px-0 lg:pt-6 lg:pb-0',
-        )}
-      >
-        <div className="pointer-events-auto lg:flex lg:justify-end">
-          <Button
-            className="w-full lg:w-auto lg:min-w-[240px]"
-            disabled={!selected}
-            onClick={() => selected && onPick(selected)}
-          >
-            {selected
-              ? `${t('continue')} · ${formatSlotTime(new Date(selected.startsAtIso), tz, locale)}`
-              : t('pickTime')}
-          </Button>
-        </div>
-      </div>
+      {/* Aparece al elegir hora: barra fija abajo en móvil, pegada al pie del
+          paso en desktop (en un día con muchas horas no queda bajo el pliegue). El espaciador evita que la barra tape las últimas horas. */}
+      {selected && (
+        <>
+          <div aria-hidden="true" className="h-24 lg:hidden" />
+          <div className="border-border bg-surface max-lg:animate-sheet-in fixed inset-x-0 bottom-0 z-20 border-t px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:sticky lg:mt-7 lg:px-0 lg:py-4">
+            <div className="mx-auto flex max-w-[1080px] items-center justify-between gap-4">
+              <p className="text-ink leading-tight font-semibold">
+                <span className="block first-letter:uppercase">
+                  {formatMediumDate(new Date(selected.startsAtIso), tz, locale)}
+                </span>
+                <span className="text-ink-secondary block text-sm font-normal">
+                  {formatSlotTime(new Date(selected.startsAtIso), tz, locale)}
+                </span>
+              </p>
+              <Button loading={submitting} onClick={() => onPick(selected)}>
+                {confirmLabel ?? t('continue')}
+              </Button>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -217,39 +275,35 @@ function MonthCalendar({
   onNext: () => void;
   onSelectDay: (key: string) => void;
 }) {
+  const t = useTranslations('booking.datetime');
   const weekdays = useMemo(() => Info.weekdays('narrow', { locale }), [locale]);
   const leading = month.weekday - 1; // ISO: 1=Mon → 0 blanks before Monday
   const daysInMonth = month.daysInMonth ?? 30;
   const monthLabel = month.setLocale(locale).toLocaleString({ month: 'long', year: 'numeric' });
+  const busiest = Math.max(1, ...[...slotsByDay.values()].map((slots) => slots.length));
 
   return (
-    <div className="border-border rounded-card border p-4">
-      <div className="mb-3 flex items-center justify-between">
-        <button
-          type="button"
-          onClick={onPrev}
-          disabled={!canGoPrev}
-          aria-label="←"
-          className="bg-surface-alt text-ink flex size-8 items-center justify-center rounded-full disabled:opacity-40"
-        >
-          <ChevronLeft className="size-4" aria-hidden="true" />
-        </button>
-        <span className="text-ink text-small font-semibold capitalize">{monthLabel}</span>
-        <button
-          type="button"
-          onClick={onNext}
-          aria-label="→"
-          className="bg-surface-alt text-ink flex size-8 items-center justify-center rounded-full"
-        >
-          <ChevronRight className="size-4" aria-hidden="true" />
-        </button>
+    <div>
+      <div className="mb-2 flex items-center justify-between">
+        <span className="text-ink font-semibold first-letter:uppercase" aria-live="polite">
+          {monthLabel}
+        </span>
+        <span className="-mr-2 flex">
+          <MonthButton label={t('prevMonth')} disabled={!canGoPrev} onClick={onPrev}>
+            <ChevronLeft className="size-5" aria-hidden="true" />
+          </MonthButton>
+          <MonthButton label={t('nextMonth')} onClick={onNext}>
+            <ChevronRight className="size-5" aria-hidden="true" />
+          </MonthButton>
+        </span>
       </div>
 
-      <div className="text-ink-tertiary mb-1.5 grid grid-cols-7 gap-1 text-center text-xs font-semibold">
+      <div
+        aria-hidden="true"
+        className="text-ink-secondary mb-1 grid grid-cols-7 gap-1 text-center text-xs"
+      >
         {weekdays.map((w, i) => (
-          <span key={i} className="uppercase">
-            {w}
-          </span>
+          <span key={i}>{w}</span>
         ))}
       </div>
 
@@ -260,32 +314,37 @@ function MonthCalendar({
         {Array.from({ length: daysInMonth }).map((_, i) => {
           const day = month.set({ day: i + 1 });
           const key = day.toISODate() ?? '';
-          const hasSlots = (slotsByDay.get(key)?.length ?? 0) > 0;
+          const count = slotsByDay.get(key)?.length ?? 0;
           const isSelected = key === selectedDay;
-          const isToday = key === todayKey;
           return (
             <button
               key={key}
               type="button"
-              disabled={!hasSlots}
+              disabled={count === 0}
               aria-pressed={isSelected}
-              aria-label={hasSlots ? undefined : `${i + 1}`}
+              aria-current={key === todayKey ? 'date' : undefined}
+              aria-label={t('dayLabel', {
+                date: day
+                  .setLocale(locale)
+                  .toLocaleString({ weekday: 'long', day: 'numeric', month: 'long' }),
+                count,
+              })}
               onClick={() => onSelectDay(key)}
               className={cn(
-                'text-small relative flex h-11 flex-col items-center justify-center gap-0.5 rounded-[10px] transition-colors',
+                'rounded-button flex h-11 flex-col items-center justify-center gap-1 text-[15px] transition-colors',
                 isSelected && 'bg-ink font-semibold text-white',
-                !isSelected && hasSlots && 'text-ink hover:bg-surface-alt',
-                !isSelected && isToday && 'ring-accent/50 ring-1 ring-inset',
-                !hasSlots && 'text-ink-tertiary cursor-not-allowed',
+                !isSelected && count > 0 && 'text-ink hover:bg-surface-alt font-medium',
+                count === 0 && 'text-ink-tertiary',
+                key === todayKey && !isSelected && 'ring-ink/25 ring-1 ring-inset',
               )}
             >
-              <span>{i + 1}</span>
-              {/* Punto de disponibilidad: siempre reserva su alto para alinear. */}
+              <span className="leading-none">{i + 1}</span>
               <span
                 className={cn(
-                  'h-1 w-1 rounded-full',
-                  hasSlots && !isSelected ? 'bg-accent' : 'bg-transparent',
+                  'h-[3px] rounded-full',
+                  count === 0 ? 'bg-transparent' : isSelected ? 'bg-white' : 'bg-accent',
                 )}
+                style={{ width: 4 + Math.round((count / busiest) * 16) }}
               />
             </button>
           );
@@ -295,12 +354,39 @@ function MonthCalendar({
   );
 }
 
+function MonthButton({
+  label,
+  disabled,
+  onClick,
+  children,
+}: {
+  label: string;
+  disabled?: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      className="text-ink hover:bg-surface-alt rounded-button flex size-11 items-center justify-center transition-colors disabled:pointer-events-none disabled:opacity-30"
+    >
+      {children}
+    </button>
+  );
+}
+
 function SlotSkeleton() {
   return (
-    <div className="grid grid-cols-3 gap-2.5" aria-hidden="true">
-      {Array.from({ length: 9 }).map((_, i) => (
-        <div key={i} className="bg-surface-alt rounded-input h-11 animate-pulse" />
-      ))}
+    <div aria-hidden="true" className="animate-pulse">
+      <div className="bg-surface-alt h-5 w-44 rounded-[5px]" />
+      <div className="mt-8 grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-3">
+        {Array.from({ length: 9 }).map((_, i) => (
+          <div key={i} className="bg-surface-alt rounded-button h-11" />
+        ))}
+      </div>
     </div>
   );
 }

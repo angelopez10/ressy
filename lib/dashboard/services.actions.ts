@@ -9,11 +9,9 @@
 
 import { z } from 'zod';
 import { createClient } from '@/lib/db/server';
-import { createServiceClient } from '@/lib/db/service';
 import { getWritableDashboardContext } from './context';
-import { getLimit, canUseFeature } from '@/lib/plans/config';
+import { getLimit } from '@/lib/plans/config';
 import { trackServer } from '@/lib/analytics/server';
-import { getConnectionInfo } from '@/lib/payments/mercadopago/account';
 
 const serviceInput = z.object({
   id: z.guid().optional(),
@@ -25,10 +23,6 @@ const serviceInput = z.object({
   bufferAfterMin: z.coerce.number().int().min(0).max(240).default(0),
   isActive: z.boolean().default(true),
   staffIds: z.array(z.guid()).default([]),
-  // Anticipo por servicio: 'inherit' usa el default del negocio (migración 14).
-  depositOverride: z.enum(['inherit', 'none', 'percent', 'fixed']).default('inherit'),
-  depositPercent: z.coerce.number().int().min(1).max(100).nullable().optional(),
-  depositAmount: z.coerce.number().int().min(0).nullable().optional(),
 });
 
 export type ServiceActionResult = { ok: true; id: string } | { ok: false; error: string };
@@ -40,6 +34,16 @@ async function requireAdmin() {
   return ctx;
 }
 
+/**
+ * El trigger `services_plan_limit` (migración 20260803) es la AUTORIDAD del tope
+ * de servicios activos: cubre crear, editar con is_active y reactivar un oculto.
+ * El chequeo en TS de más abajo solo se adelanta para dar un mensaje mejor; este
+ * mapeo es el que garantiza que ningún camino escriba de más.
+ */
+function mapDbError(message: string | undefined): string {
+  return message === 'service_limit_reached' ? 'planLimitServices' : 'generic';
+}
+
 /** Reemplaza los enlaces service_staff de un servicio por la lista dada. */
 async function syncServiceStaff(
   db: Awaited<ReturnType<typeof createClient>>,
@@ -49,9 +53,15 @@ async function syncServiceStaff(
 ) {
   await db.from('service_staff').delete().eq('service_id', serviceId);
   if (staffIds.length > 0) {
-    await db.from('service_staff').insert(
-      staffIds.map((sid) => ({ business_id: businessId, service_id: serviceId, staff_member_id: sid })),
-    );
+    await db
+      .from('service_staff')
+      .insert(
+        staffIds.map((sid) => ({
+          business_id: businessId,
+          service_id: serviceId,
+          staff_member_id: sid,
+        })),
+      );
   }
 }
 
@@ -64,14 +74,6 @@ export async function saveService(raw: unknown): Promise<ServiceActionResult> {
   }
   const input = parsed.data;
 
-  // Gating de anticipos (capa de datos): si el servicio FIJA un anticipo
-  // (percent/fixed), exige plan pago + cuenta MP conectada. 'inherit'/'none' no.
-  if (input.depositOverride === 'percent' || input.depositOverride === 'fixed') {
-    if (!canUseFeature(ctx.tier, 'deposits')) return { ok: false, error: 'depositPlan' };
-    const conn = await getConnectionInfo(createServiceClient(), ctx.business.id);
-    if (conn.status !== 'connected') return { ok: false, error: 'depositNoMp' };
-  }
-
   const db = await createClient();
 
   const row = {
@@ -83,29 +85,34 @@ export async function saveService(raw: unknown): Promise<ServiceActionResult> {
     buffer_before_min: input.bufferBeforeMin,
     buffer_after_min: input.bufferAfterMin,
     is_active: input.isActive,
-    deposit_override: input.depositOverride,
-    deposit_percent: input.depositOverride === 'percent' ? (input.depositPercent ?? null) : null,
-    deposit_amount: input.depositOverride === 'fixed' ? (input.depositAmount ?? null) : null,
   };
 
   if (input.id) {
-    const { error } = await db.from('services').update(row).eq('id', input.id);
-    if (error) return { ok: false, error: 'generic' };
+    const { error } = await db
+      .from('services')
+      .update(row)
+      .eq('id', input.id)
+      .eq('business_id', ctx.business.id);
+    if (error) return { ok: false, error: mapDbError(error.message) };
     await syncServiceStaff(db, ctx.business.id, input.id, input.staffIds);
     return { ok: true, id: input.id };
   }
 
-  // Gating por plan (capa de datos): Free = 3 servicios activos (lib/plans/config.ts).
-  // Se cuenta solo para servicios NUEVOS; editar los existentes nunca se bloquea.
+  // Aviso temprano del tope (Free = 3 activos). La autoridad es el trigger
+  // `services_plan_limit`; esto solo evita abrir el formulario en falso. Un
+  // servicio creado OCULTO no consume cupo, así que no se chequea.
   const limit = getLimit(ctx.tier, 'services');
-  if (Number.isFinite(limit)) {
+  if (input.isActive && Number.isFinite(limit)) {
     const { count } = await db
       .from('services')
       .select('id', { count: 'exact', head: true })
       .eq('business_id', ctx.business.id)
       .eq('is_active', true);
     if ((count ?? 0) >= limit) {
-      await trackServer('plan_limit_reached', ctx.business.id, { plan: ctx.tier, limit: 'services' });
+      await trackServer('plan_limit_reached', ctx.business.id, {
+        plan: ctx.tier,
+        limit: 'services',
+      });
       return { ok: false, error: 'planLimitServices' };
     }
   }
@@ -125,7 +132,7 @@ export async function saveService(raw: unknown): Promise<ServiceActionResult> {
     .insert({ ...row, sort_order: sortOrder })
     .select('id')
     .single();
-  if (error || !data) return { ok: false, error: 'generic' };
+  if (error || !data) return { ok: false, error: mapDbError(error?.message) };
   await syncServiceStaff(db, ctx.business.id, data.id, input.staffIds);
   return { ok: true, id: data.id };
 }
@@ -134,8 +141,22 @@ export async function setServiceActive(id: string, active: boolean): Promise<Ser
   const ctx = await requireAdmin();
   if (!ctx) return { ok: false, error: 'notAuthorized' };
   const db = await createClient();
-  const { error } = await db.from('services').update({ is_active: active }).eq('id', z.guid().parse(id));
-  if (error) return { ok: false, error: 'generic' };
+  // Reactivar cuenta contra el tope del plan igual que crear: el trigger de la DB
+  // lo rechaza si el negocio ya está en su límite de servicios activos.
+  const { error } = await db
+    .from('services')
+    .update({ is_active: active })
+    .eq('id', z.guid().parse(id))
+    .eq('business_id', ctx.business.id);
+  if (error) {
+    if (error.message === 'service_limit_reached') {
+      await trackServer('plan_limit_reached', ctx.business.id, {
+        plan: ctx.tier,
+        limit: 'services',
+      });
+    }
+    return { ok: false, error: mapDbError(error.message) };
+  }
   return { ok: true, id };
 }
 
@@ -147,7 +168,11 @@ export async function reorderServices(orderedIds: string[]): Promise<ServiceActi
   // sort_order = índice+1. Updates secuenciales (listas de servicios son cortas).
   await Promise.all(
     ids.map((id, i) =>
-      db.from('services').update({ sort_order: i + 1 }).eq('id', id).eq('business_id', ctx.business.id),
+      db
+        .from('services')
+        .update({ sort_order: i + 1 })
+        .eq('id', id)
+        .eq('business_id', ctx.business.id),
     ),
   );
   return { ok: true, id: ids[0] ?? '' };

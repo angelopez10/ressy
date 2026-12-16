@@ -19,18 +19,14 @@
 
 import type { PlanId, BillingCycle } from '@/lib/plans/config';
 
-/** Idioma de la superficie (dashboard / booking page). */
-export type AnalyticsLocale = 'es' | 'en';
-
 /**
  * Propiedades comunes, adjuntas a CADA evento cuando aplican. El negocio se
  * identifica SIEMPRE por `business_id`, nunca por su email (CLAUDE.md §9). Todos
- * son no-PII: id opaco, enum de plan, código de idioma/país.
+ * son no-PII: id opaco, enum de plan, código de país.
  */
 export interface CommonProps {
   business_id?: string;
   plan?: PlanId;
-  locale?: AnalyticsLocale;
   /** Código ISO de país del negocio (derivado de la moneda; nunca del visitante). */
   country?: string;
 }
@@ -60,7 +56,7 @@ export interface AnalyticsEventMap {
   // --- Activación ----------------------------------------------------------
   /** La PRIMERA reserva real de un negocio. El evento de activación por excelencia. */
   first_booking_received: NoProps;
-  booking_created: { origin: 'link' | 'qr' | 'instagram' | 'manual' | 'other'; with_deposit: boolean };
+  booking_created: { origin: 'link' | 'qr' | 'instagram' | 'manual' | 'other' };
   booking_completed: NoProps;
   booking_no_show: NoProps;
   booking_cancelled: { by: 'client' | 'business' };
@@ -71,7 +67,7 @@ export interface AnalyticsEventMap {
   service_selected: NoProps;
   slot_selected: NoProps;
   booking_form_started: NoProps;
-  booking_confirmed: { with_deposit: boolean };
+  booking_confirmed: NoProps;
 
   // --- Notificaciones ------------------------------------------------------
   reminder_sent: { channel: 'email' | 'whatsapp' | 'sms'; kind: '24h' | '2h' | 'other' };

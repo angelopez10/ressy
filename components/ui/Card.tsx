@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 
 /**
  * La card es la unidad base del producto (CLAUDE.md §5):
- * radio 16px, borde en reposo, sombra SOLO al elevarse.
+ * radio 10px, borde en reposo. Si es clickeable, el borde se marca al pasar.
  * Pasa `interactive` cuando la card es clickeable (servicio, slot, negocio...).
  */
 function Card({
@@ -15,7 +15,7 @@ function Card({
     <div
       className={cn(
         'rounded-card border-border bg-surface border',
-        interactive && 'hover:shadow-card cursor-pointer transition-shadow duration-200',
+        interactive && 'hover:border-ink/40 cursor-pointer transition-colors duration-150',
         className,
       )}
       {...props}

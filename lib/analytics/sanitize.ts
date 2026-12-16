@@ -25,14 +25,12 @@ export const ALLOWED_PROPERTY_KEYS = new Set<string>([
   // Comunes
   'business_id',
   'plan',
-  'locale',
   'country',
   // Específicas de eventos
   'method',
   'step',
   'channel',
   'origin',
-  'with_deposit',
   'by',
   'kind',
   'reason',

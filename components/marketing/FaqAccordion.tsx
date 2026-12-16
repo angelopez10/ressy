@@ -2,16 +2,16 @@
 
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Minus, Plus } from 'lucide-react';
-import { Card } from '@/components/ui/Card';
+import { ChevronDown } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { SectionHeading } from './SectionHeading';
 
 type FaqItem = { q: string; a: string };
 
 /**
- * Acordeón de FAQ, una pregunta abierta a la vez (mockup RessyLanding).
- * Sin dependencias nuevas: `button` + `aria-expanded` + una región colapsable.
- * El contenido se renderiza siempre en el HTML (SSR) por SEO; solo se oculta con CSS.
+ * Acordeón de FAQ, una pregunta abierta a la vez. El contenido se renderiza
+ * siempre en el HTML (SSR) por SEO. La altura se anima con `grid-template-rows`
+ * (0fr → 1fr), sin medir nada; `inert` saca del foco y del lector lo cerrado.
  */
 export function FaqAccordion() {
   const t = useTranslations('marketing.faq');
@@ -19,44 +19,51 @@ export function FaqAccordion() {
   const [open, setOpen] = useState(0);
 
   return (
-    <section className="bg-surface-alt border-border border-y py-20 sm:py-24">
-      <div className="container-page max-w-3xl">
-        <SectionHeading eyebrow={t('eyebrow')} title={t('title')} className="mb-11" />
+    <section id="faq" className="container-page scroll-mt-16 pb-20 sm:pb-28">
+      <div className="border-border grid gap-10 border-t pt-20 sm:pt-28 lg:grid-cols-[1fr_2fr] lg:gap-16">
+        <SectionHeading title={t('title')} className="lg:sticky lg:top-28 lg:self-start" />
 
-        <div className="flex flex-col gap-3">
+        <div>
           {items.map((item, i) => {
             const isOpen = open === i;
             const panelId = `faq-panel-${i}`;
             const buttonId = `faq-button-${i}`;
             return (
-              <Card key={item.q} className="overflow-hidden">
-                <h3 className="m-0">
+              <div key={item.q} className="border-border border-b first:-mt-5">
+                <h3>
                   <button
                     type="button"
                     id={buttonId}
                     aria-expanded={isOpen}
                     aria-controls={panelId}
                     onClick={() => setOpen(isOpen ? -1 : i)}
-                    className="text-ink flex w-full items-center justify-between gap-4 px-6 py-5 text-left text-base font-semibold"
+                    className="text-ink flex w-full items-center justify-between gap-6 py-5 text-left text-lg font-medium"
                   >
                     {item.q}
-                    {isOpen ? (
-                      <Minus className="text-ink-secondary size-5 shrink-0" aria-hidden="true" />
-                    ) : (
-                      <Plus className="text-ink-secondary size-5 shrink-0" aria-hidden="true" />
-                    )}
+                    <ChevronDown
+                      className={cn(
+                        'text-ink-secondary ease-smooth size-5 shrink-0 transition-transform duration-250',
+                        isOpen && '-scale-y-100',
+                      )}
+                      aria-hidden="true"
+                    />
                   </button>
                 </h3>
                 <div
                   id={panelId}
                   role="region"
                   aria-labelledby={buttonId}
-                  hidden={!isOpen}
-                  className="text-ink-secondary px-6 pb-5 text-[15px] leading-relaxed"
+                  inert={!isOpen}
+                  className={cn(
+                    'ease-smooth grid transition-[grid-template-rows,opacity] duration-250',
+                    isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr] opacity-0',
+                  )}
                 >
-                  {item.a}
+                  <div className="overflow-hidden">
+                    <p className="text-ink-secondary max-w-[62ch] pb-6 text-pretty">{item.a}</p>
+                  </div>
                 </div>
-              </Card>
+              </div>
             );
           })}
         </div>

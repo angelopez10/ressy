@@ -122,7 +122,6 @@ export async function createManualBooking(raw: unknown): Promise<CreateManualBoo
   // Reserva manual confirmada ⇒ confirmación al cliente + recordatorios.
   await emitBookingEvent('booking/created', data[0].booking_id);
   await trackBookingCreated(createServiceClient(), data[0].booking_id, {
-    withDeposit: false,
     origin: 'manual',
   });
   return { ok: true, bookingId: data[0].booking_id };

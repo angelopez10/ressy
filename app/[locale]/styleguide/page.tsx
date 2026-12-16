@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { setRequestLocale } from 'next-intl/server';
 import { Clock } from 'lucide-react';
-import { LocaleSwitcher } from '@/components/LocaleSwitcher';
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
@@ -49,10 +48,6 @@ function Styleguide() {
   return (
     <main className="bg-surface min-h-screen">
       <div className="container-page max-w-4xl py-16">
-        <div className="mb-4 flex justify-end">
-          <LocaleSwitcher />
-        </div>
-
         <h1 className="text-display text-ink">{t('title')}</h1>
         <p className="text-body text-ink-secondary mt-4 max-w-xl">{t('subtitle')}</p>
 

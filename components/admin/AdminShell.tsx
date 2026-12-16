@@ -7,7 +7,7 @@ import { AdminSignOut } from './AdminSignOut';
 /**
  * Shell del panel interno, porteado del mockup `Ressy Super Admin`:
  * sidebar oscuro (#1C1E1D), badge ADMIN en el acento de marca, topbar blanca
- * con el chip "PANEL INTERNO".
+ * con el chip "INTERNAL PANEL".
  *
  * El contraste con el producto es intencional y es un requisito, no una
  * decisión estética: mirando media pantalla tiene que quedar claro que estás en
@@ -44,7 +44,7 @@ export function AdminShell({
             ADMIN
           </span>
         </div>
-        <p className="hidden px-2 text-[11px] text-[#F2F2F080] lg:block">Torre de control interna</p>
+        <p className="hidden px-2 text-[11px] text-[#F2F2F080] lg:block">Internal control tower</p>
 
         <AdminNav />
 
@@ -57,7 +57,7 @@ export function AdminShell({
               {actor.name ?? actor.email}
             </p>
             <p className="text-[11px] text-[#F2F2F080]">
-              {actor.role === 'owner' ? 'Owner · Ressy' : 'Soporte · Ressy'}
+              {actor.role === 'owner' ? 'Owner · Ressy' : 'Support · Ressy'}
             </p>
           </div>
           <ShieldCheck className="text-accent size-4 shrink-0" aria-hidden="true" />
@@ -69,7 +69,7 @@ export function AdminShell({
           <div className="flex min-w-0 items-center gap-3">
             <h1 className="text-ink truncate text-[21px] font-bold tracking-tight">{title}</h1>
             <span className="text-accent bg-accent-soft rounded-md px-2.5 py-1 text-[11px] font-bold tracking-[0.06em] whitespace-nowrap">
-              PANEL INTERNO
+              INTERNAL PANEL
             </span>
           </div>
           <div className="flex items-center gap-3">

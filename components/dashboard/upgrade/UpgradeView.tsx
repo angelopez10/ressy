@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { Check } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -14,18 +14,12 @@ import {
   PLAN_ORDER,
   PLANS,
   priceFor,
+  seatPrice,
   type BillingCycle,
-  type Currency,
   type PlanId,
 } from '@/lib/plans/config';
-import {
-  cancelSubscription,
-  reconcileSubscription,
-  startSubscriptionUpgrade,
-} from '@/lib/dashboard/subscription.actions';
-
-/** Moneda de display (CLP por ahora, igual que la landing). */
-const CURRENCY: Currency = 'clp';
+import { useConfirmCheckout } from '@/components/checkout/useConfirmCheckout';
+import { cancelSubscription, startSubscriptionUpgrade } from '@/lib/dashboard/subscription.actions';
 
 type TierCopy = { name: string; tagline: string; features: string[] };
 
@@ -38,18 +32,19 @@ type TierCopy = { name: string; tagline: string; features: string[] };
 export function UpgradeView({
   currentTier,
   billingEnabled,
-  locale,
-  justReturned,
+  subscribed,
+  checkoutId,
 }: {
   currentTier: PlanId;
   billingEnabled: boolean;
-  locale: string;
-  justReturned: boolean;
+  /** Ya paga un plan: elegir otro cambia esa suscripción y cobra la diferencia. */
+  subscribed: boolean;
+  /** Checkout del que viene volviendo, si acaba de pagar. */
+  checkoutId: string | null;
 }) {
   const t = useTranslations('dashboard.upgrade');
   const tPlan = useTranslations('dashboard.settings.plan');
   const tPricing = useTranslations('marketing.pricing');
-  const uiLocale = useLocale();
   const { toast } = useToast();
   const router = useRouter();
   const [cycle, setCycle] = useState<BillingCycle>('monthly');
@@ -58,25 +53,23 @@ export function UpgradeView({
 
   const copy = tPricing.raw('tiers') as Record<PlanId, TierCopy>;
 
-  // Al volver del checkout, reconciliamos con MP y refrescamos (no dependemos del
-  // webhook, poco fiable en sandbox). Una sola vez por montaje.
-  const reconciled = useRef(false);
-  useEffect(() => {
-    if (!justReturned || reconciled.current) return;
-    reconciled.current = true;
-    reconcileSubscription().then((r) => {
-      if (r.ok) router.refresh();
-    });
-  }, [justReturned, router]);
+  const confirming = useConfirmCheckout(checkoutId, () => router.refresh());
 
   function choose(id: PlanId) {
     if (!billingEnabled) {
       toast(tPlan('billing.unavailable'), 'error');
       return;
     }
+    if (
+      subscribed &&
+      id !== 'free' &&
+      !confirm(tPlan('billing.changeConfirm', { plan: tPlan(`names.${id}`) }))
+    ) {
+      return;
+    }
     setTarget(id);
     startTransition(async () => {
-      // Free = bajar de plan (cancelar). Pagos = contratar/cambiar en MP.
+      // Free = bajar de plan (cancelar). Pagos = contratar o cambiar.
       if (id === 'free') {
         const res = await cancelSubscription();
         if (res.ok) {
@@ -88,10 +81,14 @@ export function UpgradeView({
         setTarget(null);
         return;
       }
-      const res = await startSubscriptionUpgrade(id, cycle, locale);
-      if (res.ok) {
+      const res = await startSubscriptionUpgrade(id, cycle);
+      if (res.ok && res.checkoutUrl) {
         toast(tPlan('billing.redirecting'));
         window.location.href = res.checkoutUrl;
+      } else if (res.ok) {
+        toast(tPlan('billing.changed'));
+        router.refresh();
+        setTarget(null);
       } else {
         toast(tPlan('billing.error'), 'error');
         setTarget(null);
@@ -107,6 +104,12 @@ export function UpgradeView({
   return (
     <div>
       <PageHeader title={t('title')} subtitle={subtitle} />
+
+      {confirming ? (
+        <p role="status" className="border-border text-ink mb-8 border-y py-4 text-sm">
+          {tPlan('billing.returnPending')}
+        </p>
+      ) : null}
 
       {/* Toggle mensual / anual (preserva el plan anual). */}
       <div className="mb-8 flex">
@@ -140,8 +143,8 @@ export function UpgradeView({
           const c = copy[id];
           if (!c) return null;
           const isCurrent = id === currentTier;
-          const isFree = plan.pricing[CURRENCY].monthly === 0;
-          const amount = priceFor(id, CURRENCY, cycle);
+          const isFree = plan.pricing.monthly === 0;
+          const amount = priceFor(id, cycle);
 
           return (
             <Card
@@ -160,14 +163,14 @@ export function UpgradeView({
               <div className="text-ink text-lg font-bold">{c.name}</div>
               <div className="text-ink-secondary mb-4 text-sm">{c.tagline}</div>
 
-              {/* Moneda y ciclo bajo el monto: en una línea, "29.900 CLP /año"
+              {/* Moneda y ciclo bajo el monto: en una sola línea
                   desborda la card en el grid de 4 columnas (igual que la landing). */}
               <div className="mb-5">
                 <div className="text-ink text-4xl font-extrabold tracking-tight">
-                  {formatPlanPrice(amount, CURRENCY, uiLocale)}
+                  {formatPlanPrice(amount)}
                 </div>
                 <div className="text-ink-secondary text-sm">
-                  {CURRENCY.toUpperCase()}
+                  USD
                   {!isFree
                     ? cycle === 'yearly'
                       ? tPlan('billing.perYear')
@@ -179,7 +182,7 @@ export function UpgradeView({
               <Button
                 variant={isCurrent ? 'secondary' : plan.popular ? 'primary' : 'secondary'}
                 className="mb-6 w-full"
-                disabled={isCurrent || pending}
+                disabled={isCurrent || pending || confirming}
                 loading={pending && target === id}
                 onClick={() => choose(id)}
               >
@@ -190,7 +193,7 @@ export function UpgradeView({
                 {c.features.slice(0, 2).map((feature) => (
                   <li key={feature} className="text-ink flex items-start gap-2.5 text-sm">
                     <Check className="text-accent mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                    <span>{feature}</span>
+                    <span>{feature.replace('{seatPrice}', formatPlanPrice(seatPrice(id)))}</span>
                   </li>
                 ))}
               </ul>
@@ -199,8 +202,10 @@ export function UpgradeView({
         })}
       </div>
 
+      <p className="text-ink-secondary mt-6 text-sm">{tPlan('billing.usdNote')}</p>
+
       {!billingEnabled ? (
-        <p className="text-ink-tertiary mt-6 text-center text-sm">{tPlan('billing.unavailable')}</p>
+        <p className="text-ink-secondary mt-2 text-sm">{tPlan('billing.unavailable')}</p>
       ) : null}
     </div>
   );

@@ -33,7 +33,6 @@ export interface HomeData {
   occupancyPct: number;
   newClientsWeek: number;
   upcoming: UpcomingBooking[];
-  pendingPayment: number;
   recentNoShows: number;
 }
 
@@ -51,7 +50,7 @@ export async function getHomeData(ctx: DashboardContext): Promise<HomeData> {
   const weekAgoIso = weekAgo.toUTC().toISO()!;
   const isoWeekday = now.weekday; // 1..7
 
-  const [totalRes, todayRes, upcomingRes, pendingRes, noShowRes, newClientsRes, staffRes, hoursRes] =
+  const [totalRes, todayRes, upcomingRes, noShowRes, newClientsRes, staffRes, hoursRes] =
     await Promise.all([
       db.from('bookings').select('id', { count: 'exact', head: true }).eq('business_id', biz),
       db
@@ -69,12 +68,6 @@ export async function getHomeData(ctx: DashboardContext): Promise<HomeData> {
         .lt('starts_at', toIso)
         .order('starts_at', { ascending: true })
         .limit(6),
-      db
-        .from('bookings')
-        .select('id', { count: 'exact', head: true })
-        .eq('business_id', biz)
-        .eq('status', 'pending_payment')
-        .gte('starts_at', nowIso),
       db
         .from('bookings')
         .select('id', { count: 'exact', head: true })
@@ -140,7 +133,6 @@ export async function getHomeData(ctx: DashboardContext): Promise<HomeData> {
     occupancyPct,
     newClientsWeek: newClientsRes.count ?? 0,
     upcoming,
-    pendingPayment: pendingRes.count ?? 0,
     recentNoShows: noShowRes.count ?? 0,
   };
 }

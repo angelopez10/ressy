@@ -1,8 +1,6 @@
 import { useTranslations } from 'next-intl';
-import { CalendarOff } from 'lucide-react';
-import { BusinessHeader } from './BusinessHeader';
-import { Card } from '@/components/ui/Card';
 import type { BookingBusinessDTO } from '@/lib/booking/types';
+import { BookingNotice } from './BookingNotice';
 
 /**
  * Estado neutro y digno cuando el negocio no acepta reservas online (topó el
@@ -12,19 +10,5 @@ import type { BookingBusinessDTO } from '@/lib/booking/types';
  */
 export function BookingUnavailable({ business }: { business: BookingBusinessDTO }) {
   const t = useTranslations('booking.unavailable');
-
-  return (
-    <div className="mx-auto w-full max-w-xl py-6">
-      <Card className="overflow-hidden pb-8">
-        <BusinessHeader business={business} />
-        <div className="flex flex-col items-center gap-3 px-6 pt-8 text-center">
-          <div className="bg-surface-alt text-ink-secondary flex size-14 items-center justify-center rounded-full">
-            <CalendarOff className="size-6" aria-hidden="true" />
-          </div>
-          <h2 className="text-ink text-xl font-bold">{t('title')}</h2>
-          <p className="text-ink-secondary max-w-sm text-sm leading-relaxed">{t('body')}</p>
-        </div>
-      </Card>
-    </div>
-  );
+  return <BookingNotice business={business} title={t('title')} body={t('body')} />;
 }

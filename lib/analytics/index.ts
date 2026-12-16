@@ -15,7 +15,6 @@ export {
 export type {
   AnalyticsEvent,
   AnalyticsEventMap,
-  AnalyticsLocale,
   CommonProps,
   EventProps,
   TrackPayload,

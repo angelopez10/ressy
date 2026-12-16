@@ -104,6 +104,8 @@ export type Database = {
           can_view_all_bookings: boolean;
           is_active: boolean;
           sort_order: number;
+          /** Sucursal donde atiende. NULL = sede principal. */
+          location_id: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -117,6 +119,7 @@ export type Database = {
           can_view_all_bookings?: boolean;
           is_active?: boolean;
           sort_order?: number;
+          location_id?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -317,6 +320,8 @@ export type Database = {
           management_token: string;
           /** UTC. Vencimiento del hold en pending_payment mientras paga (migración 14). */
           payment_expires_at: string | null;
+          /** Evento espejo en Google Calendar del profesional. NULL = no sincronizada. */
+          google_event_id: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -339,6 +344,7 @@ export type Database = {
           rescheduled_from_booking_id?: string | null;
           management_token?: string;
           payment_expires_at?: string | null;
+          google_event_id?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -458,6 +464,119 @@ export type Database = {
         Relationships: [];
       };
 
+      google_calendar_accounts: {
+        Row: {
+          staff_member_id: string;
+          business_id: string;
+          google_sub: string;
+          email: string | null;
+          calendar_id: string;
+          access_token_enc: string;
+          refresh_token_enc: string;
+          scope: string | null;
+          status: string;
+          write_enabled: boolean;
+          expires_at: string | null;
+          last_sync_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          staff_member_id: string;
+          business_id: string;
+          google_sub: string;
+          email?: string | null;
+          calendar_id?: string;
+          access_token_enc: string;
+          refresh_token_enc: string;
+          scope?: string | null;
+          status?: string;
+          write_enabled?: boolean;
+          expires_at?: string | null;
+          last_sync_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database['public']['Tables']['google_calendar_accounts']['Insert']>;
+        Relationships: [];
+      };
+      api_keys: {
+        Row: {
+          id: string;
+          business_id: string;
+          name: string;
+          key_hash: string;
+          key_prefix: string;
+          last_used_at: string | null;
+          revoked_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          business_id: string;
+          name: string;
+          key_hash: string;
+          key_prefix: string;
+          last_used_at?: string | null;
+          revoked_at?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<Database['public']['Tables']['api_keys']['Insert']>;
+        Relationships: [];
+      };
+
+      webhook_endpoints: {
+        Row: {
+          id: string;
+          business_id: string;
+          url: string;
+          secret_enc: string;
+          events: string[];
+          is_active: boolean;
+          last_error: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          business_id: string;
+          url: string;
+          secret_enc: string;
+          events?: string[];
+          is_active?: boolean;
+          last_error?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<Database['public']['Tables']['webhook_endpoints']['Insert']>;
+        Relationships: [];
+      };
+
+      locations: {
+        Row: {
+          id: string;
+          business_id: string;
+          name: string;
+          address: string | null;
+          phone: string | null;
+          is_active: boolean;
+          sort_order: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          business_id: string;
+          name: string;
+          address?: string | null;
+          phone?: string | null;
+          is_active?: boolean;
+          sort_order?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database['public']['Tables']['locations']['Insert']>;
+        Relationships: [];
+      };
+
       subscriptions: {
         Row: {
           business_id: string;
@@ -466,12 +585,16 @@ export type Database = {
           billing_provider: Database['public']['Enums']['payment_provider'] | null;
           mp_preapproval_id: string | null;
           mp_payer_id: string | null;
+          paddle_subscription_id: string | null;
+          paddle_customer_id: string | null;
           tier: Database['public']['Enums']['subscription_tier'];
           status: Database['public']['Enums']['subscription_status'];
           is_trial: boolean;
           trial_ends_at: string | null;
           current_period_end: string | null;
           cancel_at_period_end: boolean;
+          extra_seats: number;
+          billing_cycle: string;
           created_at: string;
           updated_at: string;
         };
@@ -482,12 +605,16 @@ export type Database = {
           billing_provider?: Database['public']['Enums']['payment_provider'] | null;
           mp_preapproval_id?: string | null;
           mp_payer_id?: string | null;
+          paddle_subscription_id?: string | null;
+          paddle_customer_id?: string | null;
           tier?: Database['public']['Enums']['subscription_tier'];
           status?: Database['public']['Enums']['subscription_status'];
           is_trial?: boolean;
           trial_ends_at?: string | null;
           current_period_end?: string | null;
           cancel_at_period_end?: boolean;
+          extra_seats?: number;
+          billing_cycle?: string;
           created_at?: string;
           updated_at?: string;
         };
@@ -895,6 +1022,22 @@ export type Database = {
         Args: { p_tier: Database['public']['Enums']['subscription_tier'] };
         Returns: number;
       };
+      business_for_api_key: {
+        Args: { p_key_hash: string };
+        Returns: string | null;
+      };
+      touch_api_key: {
+        Args: { p_key_hash: string };
+        Returns: undefined;
+      };
+      public_locations: {
+        Args: { p_business_id: string };
+        Returns: { id: string; name: string; address: string | null; phone: string | null }[];
+      };
+      staff_limit_for_business: {
+        Args: { p_business_id: string };
+        Returns: number;
+      };
       create_staff_member: {
         Args: {
           p_business_id: string;
@@ -950,24 +1093,26 @@ export type Database = {
         Args: Record<string, never>;
         Returns: number;
       };
-      subscription_apply_mp_event: {
+      subscription_apply_paddle_event: {
         Args: {
           p_business_id: string;
           p_tier: Database['public']['Enums']['subscription_tier'];
           p_status: Database['public']['Enums']['subscription_status'];
-          p_mp_preapproval_id: string;
-          p_mp_payer_id?: string | null;
-          p_current_period_end?: string | null;
-          p_cancel_at_period_end?: boolean;
+          p_subscription_id: string;
+          p_customer_id: string | null;
+          p_current_period_end: string | null;
+          p_cancel_at_period_end: boolean;
+          p_billing_cycle: string;
+          p_extra_seats: number;
         };
-        Returns: undefined;
+        Returns: boolean;
       };
       subscription_expire_downgrade: {
         Args: Record<string, never>;
         Returns: number;
       };
 
-      // Anticipos / Mercado Pago (migración 14).
+      // Anticipos (migración 14).
       service_deposit: {
         Args: { p_business_id: string; p_service_id: string };
         Returns: number;
@@ -1022,7 +1167,6 @@ export type Database = {
       admin_businesses_page: {
         Args: {
           p_prices: Json;
-          p_usd_per_clp: number;
           p_search?: string | null;
           p_plan?: string | null;
           p_status?: string | null;
@@ -1050,7 +1194,6 @@ export type Database = {
           last_activity: string;
           bookings_count: number;
           mrr_amount: number;
-          mrr_usd: number;
           health: string;
           state: string;
           total_count: number;
@@ -1058,7 +1201,7 @@ export type Database = {
       };
 
       admin_overview_stats: {
-        Args: { p_prices: Json; p_usd_per_clp: number; p_from: string; p_to: string };
+        Args: { p_prices: Json; p_from: string; p_to: string };
         Returns: Json;
       };
 
@@ -1130,7 +1273,7 @@ export type Database = {
         | 'no_show'
         | 'payment_expired';
       booking_source: 'link' | 'qr' | 'instagram' | 'manual' | 'other';
-      payment_provider: 'stripe' | 'mercadopago';
+      payment_provider: 'stripe' | 'mercadopago' | 'paddle';
       payment_status:
         | 'pending'
         | 'authorized'

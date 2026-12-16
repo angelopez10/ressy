@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/components/ui/Toast';
 import { PageHeader } from '@/components/dashboard/PageHeader';
+import { PlanLimitBanner } from '@/components/dashboard/PlanLimitBanner';
 import { formatMoney } from '@/lib/db/mappers';
 import { setServiceActive, reorderServices } from '@/lib/dashboard/services.actions';
 import type { ServiceDTO, StaffOption } from '@/lib/dashboard/services';
@@ -20,11 +21,14 @@ export function ServicesView({
   staff,
   currency,
   locale,
+  limit,
 }: {
   services: ServiceDTO[];
   staff: StaffOption[];
   currency: string;
   locale: string;
+  /** Tope de servicios ACTIVOS del plan. `Infinity` = ilimitado. */
+  limit: number;
 }) {
   const t = useTranslations('dashboard.services');
   const tc = useTranslations('dashboard.actions');
@@ -36,6 +40,11 @@ export function ServicesView({
   const [confirmOff, setConfirmOff] = useState<ServiceDTO | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // El tope del plan cuenta servicios ACTIVOS: los ocultos no consumen cupo, así
+  // que reactivar uno topa igual que crear (lo valida el trigger de la DB).
+  const activeCount = services.filter((s) => s.isActive).length;
+  const atLimit = activeCount >= limit;
+
   async function toggleActive(svc: ServiceDTO) {
     setBusy(true);
     const res = await setServiceActive(svc.id, !svc.isActive);
@@ -45,7 +54,7 @@ export function ServicesView({
       toast(svc.isActive ? t('toast.deactivated') : t('toast.activated'));
       router.refresh();
     } else {
-      toast(t('errors.generic'), 'error');
+      toast(t(`errors.${res.error === 'planLimitServices' ? 'planLimitServices' : 'generic'}`), 'error');
     }
   }
 
@@ -67,12 +76,21 @@ export function ServicesView({
         title={t('title')}
         subtitle={t('subtitle')}
         action={
-          <Button size="sm" onClick={() => setCreating(true)}>
-            <Plus aria-hidden="true" />
-            {t('newService')}
-          </Button>
+          <div className="flex items-center gap-3">
+            {Number.isFinite(limit) && (
+              <span className="text-ink-secondary hidden text-sm sm:inline">
+                {t('limit.usage', { used: activeCount, limit })}
+              </span>
+            )}
+            <Button size="sm" onClick={() => setCreating(true)} disabled={atLimit}>
+              <Plus aria-hidden="true" />
+              {t('newService')}
+            </Button>
+          </div>
         }
       />
+
+      {atLimit && <PlanLimitBanner limitKey="services" used={activeCount} limit={limit} />}
 
       {services.length === 0 ? (
         <Card className="flex flex-col items-center gap-2 p-12 text-center">
@@ -102,8 +120,12 @@ export function ServicesView({
               <button
                 type="button"
                 onClick={() => (svc.isActive ? setConfirmOff(svc) : toggleActive(svc))}
+                // Reactivar consume cupo del plan: al topar, se deshabilita en vez
+                // de dejar que el usuario choque contra el error del servidor.
+                disabled={!svc.isActive && atLimit}
+                title={!svc.isActive && atLimit ? t('errors.planLimitServices') : undefined}
                 className={cn(
-                  'text-xs font-semibold hover:underline',
+                  'text-xs font-semibold hover:underline disabled:cursor-not-allowed disabled:no-underline disabled:opacity-40',
                   svc.isActive ? 'text-success' : 'text-ink-tertiary',
                 )}
               >

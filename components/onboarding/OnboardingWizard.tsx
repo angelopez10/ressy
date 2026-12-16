@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import type { Locale } from '@/lib/i18n/routing';
+import { useEffect, useState, useTransition } from 'react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
@@ -12,6 +13,7 @@ import {
 } from '@/lib/onboarding/actions';
 import { startSubscriptionUpgrade } from '@/lib/dashboard/subscription.actions';
 import type { OnboardingDraft, DraftDay } from '@/lib/onboarding/state';
+import { countryByCode, DEFAULT_COUNTRY, locationFromTimezone } from '@/lib/onboarding/countries';
 import type { ServiceDraft } from '@/lib/onboarding/schema';
 import type { BillingCycle, PlanId } from '@/lib/plans/config';
 import { Button } from '@/components/ui/Button';
@@ -25,7 +27,7 @@ import { Step5Done } from './Step5Done';
 
 interface Props {
   draft: OnboardingDraft;
-  locale: 'es' | 'en';
+  locale: Locale;
 }
 
 /**
@@ -47,7 +49,8 @@ export function OnboardingWizard({ draft, locale }: Props) {
           name: draft.basics.name,
           ownerName: draft.basics.ownerName,
           category: (draft.basics.category ?? 'barbershop') as BasicsState['category'],
-          country: 'CL',
+          // El país no se guarda: se deduce de la zona, que sí.
+          country: locationFromTimezone(draft.basics.timezone)?.country.code ?? DEFAULT_COUNTRY,
           timezone: draft.basics.timezone,
           currency: draft.basics.currency,
         }
@@ -55,11 +58,27 @@ export function OnboardingWizard({ draft, locale }: Props) {
           name: '',
           ownerName: '',
           category: 'barbershop',
-          country: 'CL',
-          timezone: 'America/Santiago',
-          currency: 'CLP',
+          country: DEFAULT_COUNTRY,
+          timezone: countryByCode(DEFAULT_COUNTRY)!.timezones[0]!,
+          currency: countryByCode(DEFAULT_COUNTRY)!.currency,
         },
   );
+
+  // Negocio nuevo: propone país, zona y moneda según el navegador. Va después de
+  // montar porque el servidor no conoce esa zona.
+  const isNew = draft.basics === null;
+  useEffect(() => {
+    if (!isNew) return;
+    const found = locationFromTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    if (!found) return;
+    setBasics((b) => ({
+      ...b,
+      country: found.country.code,
+      timezone: found.timezone,
+      currency: found.country.currency,
+    }));
+  }, [isNew]);
+
   const [services, setServices] = useState<ServiceDraft[]>(
     draft.services.length > 0
       ? draft.services
@@ -69,10 +88,9 @@ export function OnboardingWizard({ draft, locale }: Props) {
   const [page, setPage] = useState<PageState>({
     slug: draft.page?.slug ?? '',
     accentColor: draft.page?.accentColor ?? '#348D83',
-    bookingLocale: draft.page?.bookingLocale ?? locale,
     logoUrl: draft.page?.logoUrl ?? null,
   });
-  // Plan sugerido por defecto = el popular. Free ⇒ trial; pago ⇒ checkout de MP.
+  // Plan sugerido por defecto = el popular. Free ⇒ trial; pago ⇒ checkout.
   const [plan, setPlan] = useState<PlanId>('team');
   const [cycle, setCycle] = useState<BillingCycle>('monthly');
 
@@ -104,13 +122,13 @@ export function OnboardingWizard({ draft, locale }: Props) {
         setPage((p) => ({ ...p, slug: res.data.slug }));
 
         // Free ⇒ queda con el Team trial de 14 días (sin tarjeta) → Listo.
-        // Pago ⇒ se suscribe en MP y vuelve; si el billing no está disponible
-        // (no CLP / no configurado), no bloqueamos: cae al trial y sigue a Listo.
+        // Pago ⇒ se suscribe en el checkout y vuelve; si el billing no está
+        // configurado, no bloqueamos: cae al trial y sigue a Listo.
         if (plan === 'free') {
           setStep(6);
         } else {
-          const sub = await startSubscriptionUpgrade(plan, cycle, locale, 'welcome');
-          if (sub.ok) {
+          const sub = await startSubscriptionUpgrade(plan, cycle, 'onboarding');
+          if (sub.ok && sub.checkoutUrl) {
             window.location.href = sub.checkoutUrl;
           } else {
             setStep(6);
@@ -146,26 +164,14 @@ export function OnboardingWizard({ draft, locale }: Props) {
               onChange={setPage}
               businessId={businessId}
               businessName={basics.name}
-              locale={locale}
               error={error}
             />
           )}
           {step === 5 && (
-            <Step5Plan
-              value={plan}
-              onChange={setPlan}
-              cycle={cycle}
-              onCycleChange={setCycle}
-              currency={basics.currency}
-            />
+            <Step5Plan value={plan} onChange={setPlan} cycle={cycle} onCycleChange={setCycle} />
           )}
           {step === 6 && (
-            <Step5Done
-              slug={page.slug}
-              accentColor={page.accentColor}
-              locale={locale}
-              businessId={businessId}
-            />
+            <Step5Done slug={page.slug} accentColor={page.accentColor} businessId={businessId} />
           )}
         </div>
 

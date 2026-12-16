@@ -24,7 +24,7 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 } } }],
   webServer: {
     command: 'pnpm dev',
-    url: 'http://localhost:3000/es/barberia-el-corte',
+    url: 'http://localhost:3000/barberia-el-corte',
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
   },

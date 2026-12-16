@@ -6,18 +6,19 @@
  * categoría —igual que el mockup— porque acá sirven para distinguir de un
  * vistazo, no para expresar la marca.
  *
- * Panel interno ⇒ todo en español, sin i18n (CLAUDE.md · sesión 13).
+ * Panel interno ⇒ textos en inglés y sin i18n (CLAUDE.md §6).
+ * Las claves de estado y salud están en español porque las devuelven las RPC de SQL.
  */
 
 import type { BusinessState, Health } from './shared';
 
 export const STATE_LABEL: Record<BusinessState, string> = {
-  activo: 'Activo',
+  activo: 'Active',
   trial: 'Trial',
-  gracia: 'En gracia',
+  gracia: 'Past due',
   free: 'Free',
-  cancelado: 'Cancelado',
-  suspendido: 'Suspendido',
+  cancelado: 'Cancelled',
+  suspendido: 'Suspended',
 };
 
 export const STATE_COLOR: Record<BusinessState, string> = {
@@ -30,9 +31,9 @@ export const STATE_COLOR: Record<BusinessState, string> = {
 };
 
 export const HEALTH_LABEL: Record<Health, string> = {
-  sano: 'Sano',
-  riesgo: 'En riesgo',
-  inactivo: 'Inactivo',
+  sano: 'Healthy',
+  riesgo: 'At risk',
+  inactivo: 'Inactive',
 };
 
 export const HEALTH_COLOR: Record<Health, string> = {
@@ -60,30 +61,8 @@ export function pill(color: string): React.CSSProperties {
   return { color, backgroundColor: `${color}18` };
 }
 
-/**
- * Monto en la moneda del negocio. `Intl.NumberFormat` con la moneda real
- * (CLAUDE.md §6): Ressy no convierte, solo muestra en la moneda de cada uno.
- */
-export function money(amount: number, currency: string): string {
-  try {
-    return new Intl.NumberFormat('es', {
-      style: 'currency',
-      currency: currency.toUpperCase(),
-      maximumFractionDigits: currency.toUpperCase() === 'CLP' ? 0 : 2,
-    }).format(amount);
-  } catch {
-    return `${amount} ${currency}`;
-  }
-}
-
-/** Monto en la unidad MENOR (los pagos se guardan así · CLAUDE.md §3). */
-export function moneyMinor(amountMinor: number, currency: string): string {
-  const isZeroDecimal = ['CLP', 'JPY', 'KRW'].includes(currency.toUpperCase());
-  return money(isZeroDecimal ? amountMinor : amountMinor / 100, currency);
-}
-
 export function usd(amount: number): string {
-  return new Intl.NumberFormat('es', {
+  return new Intl.NumberFormat('en', {
     style: 'currency',
     currency: 'USD',
     maximumFractionDigits: 0,
@@ -95,8 +74,8 @@ export function pct(value: number, total: number): string {
   return `${Math.round((value / total) * 100)}%`;
 }
 
-const dateFmt = new Intl.DateTimeFormat('es', { day: '2-digit', month: 'short', year: 'numeric' });
-const dateTimeFmt = new Intl.DateTimeFormat('es', {
+const dateFmt = new Intl.DateTimeFormat('en', { day: '2-digit', month: 'short', year: 'numeric' });
+const dateTimeFmt = new Intl.DateTimeFormat('en', {
   day: '2-digit',
   month: 'short',
   hour: '2-digit',
@@ -113,37 +92,37 @@ export function fmtDateTime(iso: string | null | undefined): string {
   return dateTimeFmt.format(new Date(iso));
 }
 
-/** "hace 2 h", "ayer", "hace 12 d". Para la columna de última actividad. */
+/** "2h ago", "yesterday", "12d ago". Para la columna de última actividad. */
 export function timeAgo(iso: string | null | undefined): string {
   if (!iso) return '—';
   const diffMs = Date.now() - new Date(iso).getTime();
-  if (diffMs < 0) return 'en el futuro';
+  if (diffMs < 0) return 'in the future';
   const min = Math.floor(diffMs / 60_000);
-  if (min < 1) return 'recién';
-  if (min < 60) return `hace ${min} min`;
+  if (min < 1) return 'just now';
+  if (min < 60) return `${min} min ago`;
   const hours = Math.floor(min / 60);
-  if (hours < 24) return `hace ${hours} h`;
+  if (hours < 24) return `${hours}h ago`;
   const days = Math.floor(hours / 24);
-  if (days === 1) return 'ayer';
-  if (days < 30) return `hace ${days} d`;
+  if (days === 1) return 'yesterday';
+  if (days < 30) return `${days}d ago`;
   const months = Math.floor(days / 30);
-  return months < 12 ? `hace ${months} m` : `hace ${Math.floor(months / 12)} a`;
+  return months < 12 ? `${months}mo ago` : `${Math.floor(months / 12)}y ago`;
 }
 
 /** Etiquetas legibles de las acciones del audit log. */
 export const ACTION_LABEL: Record<string, string> = {
-  'admin.step_up': 'Entró al panel',
-  'admin.step_up_failed': 'Código de acceso fallido',
-  'admin.sign_out': 'Cerró el panel',
-  'impersonate.start': 'Inició impersonación',
-  'impersonate.end': 'Terminó impersonación',
-  'trial.extend': 'Extendió el trial',
-  'plan.change': 'Cambió el plan',
-  'business.suspend': 'Suspendió la cuenta',
-  'business.unsuspend': 'Reactivó la cuenta',
-  'subscription.cancel': 'Canceló la suscripción',
-  'admin.grant': 'Otorgó acceso de admin',
-  'admin.revoke': 'Revocó acceso de admin',
+  'admin.step_up': 'Opened the panel',
+  'admin.step_up_failed': 'Wrong access code',
+  'admin.sign_out': 'Signed out of the panel',
+  'impersonate.start': 'Started impersonating',
+  'impersonate.end': 'Stopped impersonating',
+  'trial.extend': 'Extended the trial',
+  'plan.change': 'Changed the plan',
+  'business.suspend': 'Suspended the account',
+  'business.unsuspend': 'Reactivated the account',
+  'subscription.cancel': 'Cancelled the subscription',
+  'admin.grant': 'Granted admin access',
+  'admin.revoke': 'Revoked admin access',
 };
 
 /** Acciones que cambian algo. Se marcan distinto del simple "entró y miró". */

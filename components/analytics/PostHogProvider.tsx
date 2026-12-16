@@ -14,23 +14,20 @@
 
 import { useEffect } from 'react';
 import { identifyBusiness } from '@/lib/analytics';
-import type { AnalyticsLocale } from '@/lib/analytics';
 import type { PlanId } from '@/lib/plans/config';
 
 export function PostHogProvider({
   userId,
   businessId,
   plan,
-  locale,
 }: {
   userId: string;
   businessId: string;
   plan: PlanId;
-  locale: AnalyticsLocale;
 }) {
   useEffect(() => {
-    identifyBusiness(userId, { businessId, plan, locale });
-  }, [userId, businessId, plan, locale]);
+    identifyBusiness(userId, { businessId, plan });
+  }, [userId, businessId, plan]);
 
   return null;
 }

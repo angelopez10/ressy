@@ -9,6 +9,7 @@
 
 import { z } from 'zod';
 import { createClient } from '@/lib/db/server';
+import { canUseFeature } from '@/lib/plans/config';
 import { getWritableDashboardContext } from './context';
 import { trackServer } from '@/lib/analytics/server';
 
@@ -41,6 +42,8 @@ const staffInput = z.object({
   role: z.string().trim().max(80).optional(),
   canViewAll: z.boolean().default(false),
   serviceIds: z.array(z.guid()).default([]),
+  /** Sucursal (multi-sucursal). null = sede principal. */
+  locationId: z.guid().nullable().optional(),
 });
 
 export async function saveStaff(raw: unknown): Promise<TeamActionResult> {
@@ -51,15 +54,36 @@ export async function saveStaff(raw: unknown): Promise<TeamActionResult> {
   const input = parsed.data;
   const db = await createClient();
 
+  // Permisos por profesional son feature de plan (Team+). Se rechaza solo al
+  // CONCEDER: quitar el permiso siempre se puede. La DB lo revalida.
+  if (input.canViewAll && !canUseFeature(ctx.tier, 'staffPermissions')) {
+    return { ok: false, error: 'permissionsPlan' };
+  }
+
   if (input.id) {
     const { error } = await db
       .from('staff_members')
-      .update({ name: input.name, role: input.role || null })
-      .eq('id', input.id);
+      .update({
+        name: input.name,
+        role: input.role || null,
+        // El trigger `staff_location_tenant` valida que la sede sea del negocio.
+        location_id: input.locationId ?? null,
+      })
+      .eq('id', input.id)
+      .eq('business_id', ctx.business.id);
     if (error) return { ok: false, error: 'generic' };
     await syncStaffServices(db, ctx.business.id, input.id, input.serviceIds);
     // Permiso por su función dedicada.
-    await db.rpc('set_staff_permissions', { p_staff_member_id: input.id, p_can_view_all: input.canViewAll });
+    const { error: permError } = await db.rpc('set_staff_permissions', {
+      p_staff_member_id: input.id,
+      p_can_view_all: input.canViewAll,
+    });
+    if (permError) {
+      return {
+        ok: false,
+        error: permError.message === 'staff_permissions_plan_required' ? 'permissionsPlan' : 'generic',
+      };
+    }
     return { ok: true, id: input.id };
   }
 
@@ -72,13 +96,21 @@ export async function saveStaff(raw: unknown): Promise<TeamActionResult> {
     p_service_ids: input.serviceIds,
   });
   if (error) {
+    if (error.message === 'location_tenant_mismatch') return { ok: false, error: 'generic' };
     if (error.message === 'plan_limit_reached') {
       await trackServer('plan_limit_reached', ctx.business.id, { plan: ctx.tier, limit: 'staff' });
       return { ok: false, error: 'planLimit' };
     }
+    if (error.message === 'staff_permissions_plan_required') {
+      return { ok: false, error: 'permissionsPlan' };
+    }
     return { ok: false, error: 'generic' };
   }
-  return { ok: true, id: data as string };
+  const newId = data as string;
+  if (input.locationId) {
+    await db.from('staff_members').update({ location_id: input.locationId }).eq('id', newId);
+  }
+  return { ok: true, id: newId };
 }
 
 export async function removeStaff(id: string): Promise<TeamActionResult> {

@@ -2,6 +2,8 @@
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { PLAN_LABEL, STATE_LABEL } from '@/lib/admin/format';
+import type { BusinessState } from '@/lib/admin/shared';
 import { AlertTriangle, CircleDot, Clock, Coins, Layers, Search } from 'lucide-react';
 
 /**
@@ -13,8 +15,9 @@ import { AlertTriangle, CircleDot, Clock, Coins, Layers, Search } from 'lucide-r
  */
 
 const PLANS = ['free', 'solo', 'team', 'studio'];
-const STATES = ['activo', 'trial', 'gracia', 'free', 'cancelado', 'suspendido'];
-const CURRENCIES = ['CLP', 'USD', 'EUR', 'MXN', 'ARS', 'COP'];
+// Las más comunes: el filtro rota por la lista de a una.
+const CURRENCIES = ['USD', 'EUR', 'GBP', 'MXN', 'BRL', 'COP', 'ARS', 'CLP'];
+const STATES: BusinessState[] = ['activo', 'trial', 'gracia', 'free', 'cancelado', 'suspendido'];
 
 export function BusinessFiltersBar({ total }: { total: number }) {
   const router = useRouter();
@@ -29,7 +32,7 @@ export function BusinessFiltersBar({ total }: { total: number }) {
       const next = new URLSearchParams(params.toString());
       if (q) next.set('q', q);
       else next.delete('q');
-      next.delete('pagina');
+      next.delete('page');
       router.push(`?${next.toString()}`);
     }, 350);
     return () => clearTimeout(id);
@@ -39,7 +42,7 @@ export function BusinessFiltersBar({ total }: { total: number }) {
     const next = new URLSearchParams(params.toString());
     if (value) next.set(key, value);
     else next.delete(key);
-    next.delete('pagina');
+    next.delete('page');
     router.push(`?${next.toString()}`);
   }
 
@@ -60,9 +63,9 @@ export function BusinessFiltersBar({ total }: { total: number }) {
     ].join(' ');
 
   const plan = params.get('plan');
-  const estado = params.get('estado');
-  const moneda = params.get('moneda');
-  const salud = params.get('salud');
+  const status = params.get('status') as BusinessState | null;
+  const currency = params.get('currency');
+  const health = params.get('health');
   const trial = params.get('trial') === '1';
 
   return (
@@ -75,42 +78,42 @@ export function BusinessFiltersBar({ total }: { total: number }) {
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Buscar por nombre o slug…"
-          aria-label="Buscar negocios"
+          placeholder="Search by name or slug…"
+          aria-label="Search businesses"
           className="border-border bg-surface text-ink focus:border-accent w-full rounded-[10px] border py-2.5 pr-3 pl-9 text-[13.5px] outline-none"
         />
       </div>
 
       <button type="button" onClick={() => cycle('plan', PLANS)} className={chip(Boolean(plan))}>
         <Layers className="size-3.5" aria-hidden="true" />
-        {plan ? `Plan ${plan}` : 'Todos los planes'}
+        {plan ? `${PLAN_LABEL[plan] ?? plan} plan` : 'All plans'}
       </button>
 
       <button
         type="button"
-        onClick={() => cycle('estado', STATES)}
-        className={chip(Boolean(estado))}
+        onClick={() => cycle('status', STATES)}
+        className={chip(Boolean(status))}
       >
         <CircleDot className="size-3.5" aria-hidden="true" />
-        {estado ?? 'Todos los estados'}
+        {status ? (STATE_LABEL[status] ?? status) : 'All statuses'}
       </button>
 
       <button
         type="button"
-        onClick={() => cycle('moneda', CURRENCIES)}
-        className={chip(Boolean(moneda))}
+        onClick={() => cycle('currency', CURRENCIES)}
+        className={chip(Boolean(currency))}
       >
         <Coins className="size-3.5" aria-hidden="true" />
-        {moneda ?? 'Toda moneda'}
+        {currency ?? 'All currencies'}
       </button>
 
       <button
         type="button"
-        onClick={() => setParam('salud', salud === 'riesgo' ? null : 'riesgo')}
-        className={chip(salud === 'riesgo')}
+        onClick={() => setParam('health', health === 'riesgo' ? null : 'riesgo')}
+        className={chip(health === 'riesgo')}
       >
         <AlertTriangle className="size-3.5" aria-hidden="true" />
-        En riesgo
+        At risk
       </button>
 
       <button
@@ -119,11 +122,11 @@ export function BusinessFiltersBar({ total }: { total: number }) {
         className={chip(trial)}
       >
         <Clock className="size-3.5" aria-hidden="true" />
-        Trial por vencer
+        Trial ending soon
       </button>
 
       <p className="text-ink-secondary ml-auto text-[13px]">
-        <strong className="text-ink">{total}</strong> negocios
+        <strong className="text-ink">{total}</strong> {total === 1 ? 'business' : 'businesses'}
       </p>
     </div>
   );

@@ -15,11 +15,11 @@ export default async function LoginPage({ params }: Props) {
   setRequestLocale(locale);
 
   const user = await getUser();
-  if (user) redirect(`/${locale}/onboarding`);
+  if (user) redirect('/onboarding');
 
   return (
     <main className="bg-surface-alt flex min-h-screen items-center justify-center px-5 py-12">
-      <LoginForm nextPath={`/${locale}/onboarding`} />
+      <LoginForm nextPath="/onboarding" />
     </main>
   );
 }

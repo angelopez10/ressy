@@ -16,7 +16,6 @@
     "supabase:smtp": "bash scripts/configure-supabase-smtp.sh",
     "emails:auth": "npx tsx scripts/build-auth-emails.mts",
     "set-plan": "node --env-file=.env.local scripts/set-plan.mjs",
-    "reset-mp": "node --env-file=.env.local scripts/reset-mp.mjs",
     "inngest": "npx inngest-cli@latest dev -u http://localhost:3000/api/inngest",
     "grant-admin": "node --env-file=.env.local scripts/grant-admin.mjs"
   },

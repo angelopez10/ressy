@@ -67,7 +67,6 @@ export interface AgendaBundle {
     name: string;
     timezone: string;
     currency: string;
-    bookingLocale: 'es' | 'en';
   };
   view: CalendarView;
   /** Día ancla en la tz del negocio, 'YYYY-MM-DD'. */

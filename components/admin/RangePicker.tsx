@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { RANGES, type RangeKey } from '@/lib/admin/shared';
 
 /**
- * Selector de rango global del Overview. El rango vive en la URL (`?rango=30d`)
+ * Selector de rango global del Overview. El rango vive en la URL (`?range=30d`)
  * y no en estado del cliente: así el server component vuelve a consultar con el
  * rango nuevo y la vista es compartible por link.
  */
@@ -14,7 +14,7 @@ export function RangePicker({ current }: { current: RangeKey }) {
 
   function pick(key: RangeKey) {
     const next = new URLSearchParams(params.toString());
-    next.set('rango', key);
+    next.set('range', key);
     router.push(`?${next.toString()}`);
   }
 

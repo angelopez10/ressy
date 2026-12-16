@@ -19,7 +19,7 @@ export default async function ReportsPage({ params, searchParams }: Props) {
   setRequestLocale(locale);
 
   const ctx = await getDashboardContext();
-  if (!ctx) redirect(`/${locale}/onboarding`);
+  if (!ctx) redirect('/onboarding');
 
   // Gating de reportes por nivel (fuente de verdad: lib/plans/config.ts). En Free
   // (`none`) ni siquiera consultamos datos: se muestra el upsell y nada más.

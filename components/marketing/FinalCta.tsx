@@ -1,25 +1,31 @@
 import { useTranslations } from 'next-intl';
 import { Link } from '@/lib/i18n/navigation';
 import { Button } from '@/components/ui/Button';
+import { DayRuler } from './DayRuler';
 
-/** Banda de cierre en fondo ink. */
+/** Cierre en el mismo teal del hero: la página de reservas no tiene horario. */
 export function FinalCta() {
   const t = useTranslations('marketing');
   const cta = useTranslations('marketing.finalCta');
-  const micro = t('hero.micro');
 
   return (
-    <section className="container-page py-20 sm:py-24">
-      <div className="bg-ink rounded-modal px-6 py-16 text-center sm:px-10 sm:py-20">
-        <h2 className="mx-auto max-w-2xl text-3xl font-extrabold tracking-tight text-balance text-white sm:text-4xl">
-          {cta('title')}
-        </h2>
-        <div className="mt-8">
-          <Button size="lg" asChild>
-            <Link href="/onboarding">{cta('cta')}</Link>
-          </Button>
+    <section className="bg-accent-hover text-accent-foreground">
+      <div className="container-page py-20 sm:py-28">
+        <div className="flex flex-col gap-9 lg:flex-row lg:items-end lg:justify-between lg:gap-16">
+          <h2 className="text-display max-w-[14ch] text-balance">{cta('title')}</h2>
+          <div className="shrink-0">
+            <Button
+              size="lg"
+              className="bg-surface text-accent-hover hover:bg-surface-alt w-full sm:w-auto"
+              asChild
+            >
+              <Link href="/onboarding">{cta('cta')}</Link>
+            </Button>
+            <p className="mt-3 text-sm">{t('hero.micro')}</p>
+          </div>
         </div>
-        <p className="mt-4 text-sm text-white/60">{micro}</p>
+
+        <DayRuler className="mt-14 sm:mt-20" />
       </div>
     </section>
   );

@@ -1,9 +1,10 @@
 'use client';
 
+import type { Locale } from '@/lib/i18n/routing';
 import { useCallback, useEffect, useMemo, useState, useTransition } from 'react';
-import { ChevronLeft } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { createBooking } from '@/lib/booking/actions';
+import { formatLongDate, formatMoney, formatSlotTime } from '@/lib/booking/format';
 import { track } from '@/lib/analytics';
 import type {
   BookingBundle,
@@ -11,28 +12,29 @@ import type {
   CreateBookingResult,
   SlotDTO,
 } from '@/lib/booking/types';
-import { cn } from '@/lib/utils';
 import { BookingAside } from './BookingAside';
-import { BookingStepper } from './BookingStepper';
+import { BusinessHeader } from './BusinessHeader';
+import { StepRow } from './StepRow';
 import { ServiceStep } from './ServiceStep';
 import { StaffStep } from './StaffStep';
 import { DateTimeStep } from './DateTimeStep';
-import { DetailsStep } from './DetailsStep';
+import { DetailsStep, type GuestValues } from './DetailsStep';
 import { ConfirmationStep } from './ConfirmationStep';
 
 type StepId = 'service' | 'staff' | 'datetime' | 'details' | 'confirm';
 const ORDER: StepId[] = ['service', 'staff', 'datetime', 'details', 'confirm'];
+const EMPTY_GUEST: GuestValues = { fullName: '', email: '', phone: '', note: '' };
 
 interface Props {
   bundle: BookingBundle;
-  locale: 'es' | 'en';
+  locale: Locale;
   source: 'link' | 'qr' | 'instagram' | 'manual' | 'other';
 }
 
 /**
- * Orquestador del flujo de reserva (5 pasos del mockup). Guarda el estado del
- * wizard en el cliente; los datos del negocio llegan del server component y los
- * slots se piden a demanda vía server action.
+ * Orquestador de la reserva: una sola página que se llena fila por fila
+ * (servicio, profesional, hora, datos) y termina en la confirmación. Guarda el
+ * estado del cliente y pide slots/crea la reserva vía server actions.
  *
  * La carrera de doble-booking es de primera clase: si `createBooking` devuelve
  * `slot_taken`/`slot_unavailable`, volvemos al paso de fecha/hora con un aviso
@@ -43,9 +45,12 @@ export function BookingFlow({ bundle, locale, source }: Props) {
   const [step, setStep] = useState<StepId>('service');
   const [serviceId, setServiceId] = useState<string | null>(null);
   const [staffMemberId, setStaffMemberId] = useState<string | null | undefined>(undefined);
+  // Sucursal elegida. `null` = todas / negocio de una sola sede.
+  const [locationId, setLocationId] = useState<string | null>(null);
   const [slot, setSlot] = useState<SlotDTO | null>(null);
-  const [result, setResult] = useState<{ token: string; status: string } | null>(null);
+  const [token, setToken] = useState<string | null>(null);
   const [conflict, setConflict] = useState<BookingFailure | null>(null);
+  const [guest, setGuest] = useState<GuestValues>(EMPTY_GUEST);
   const [isPending, startTransition] = useTransition();
 
   const businessId = bundle.business.id;
@@ -53,13 +58,13 @@ export function BookingFlow({ bundle, locale, source }: Props) {
   // Funnel de la booking page (client-side). Solo identificadores/enum, cero PII
   // del cliente final. La vista se cuenta una vez al montar.
   useEffect(() => {
-    track('booking_page_viewed', { business_id: businessId, locale });
-  }, [businessId, locale]);
+    track('booking_page_viewed', { business_id: businessId });
+  }, [businessId]);
 
   // El paso "details" muestra el formulario ⇒ el visitante lo empezó.
   useEffect(() => {
-    if (step === 'details') track('booking_form_started', { business_id: businessId, locale });
-  }, [step, businessId, locale]);
+    if (step === 'details') track('booking_form_started', { business_id: businessId });
+  }, [step, businessId]);
 
   const service = useMemo(
     () => bundle.services.find((s) => s.id === serviceId) ?? null,
@@ -69,8 +74,13 @@ export function BookingFlow({ bundle, locale, source }: Props) {
   const capableStaff = useMemo(() => {
     if (!serviceId) return [];
     const ids = new Set(bundle.serviceStaff[serviceId] ?? []);
-    return bundle.staff.filter((s) => ids.has(s.id));
-  }, [bundle.serviceStaff, bundle.staff, serviceId]);
+    const capable = bundle.staff.filter((s) => ids.has(s.id));
+    // Multi-sucursal: al elegir sede solo se ofrecen sus profesionales. El mismo
+    // filtro se manda al motor (`locationId` en fetchSlots), así la lista y los
+    // horarios nunca se contradicen.
+    if (!locationId) return capable;
+    return capable.filter((s) => bundle.staffLocations[s.id] === locationId);
+  }, [bundle.serviceStaff, bundle.staff, bundle.staffLocations, serviceId, locationId]);
 
   const selectedStaff = useMemo(
     () => (staffMemberId ? (bundle.staff.find((s) => s.id === staffMemberId) ?? null) : null),
@@ -85,12 +95,17 @@ export function BookingFlow({ bundle, locale, source }: Props) {
   const onSelectService = useCallback(
     (id: string) => {
       setServiceId(id);
-      setStaffMemberId(undefined);
       setSlot(null);
-      track('service_selected', { business_id: businessId, locale });
-      goStep('staff');
+      track('service_selected', { business_id: businessId });
+      // Con un solo profesional y una sola sede no hay nada que preguntar.
+      const ids = new Set(bundle.serviceStaff[id] ?? []);
+      const capable = bundle.staff.filter((s) => ids.has(s.id));
+      const only =
+        capable.length === 1 && bundle.locations.length === 0 ? capable[0]?.id : undefined;
+      setStaffMemberId(only);
+      goStep(only ? 'datetime' : 'staff');
     },
-    [goStep, businessId, locale],
+    [goStep, businessId, bundle.serviceStaff, bundle.staff, bundle.locations.length],
   );
 
   const onSelectStaff = useCallback(
@@ -105,10 +120,10 @@ export function BookingFlow({ bundle, locale, source }: Props) {
   const onPickSlot = useCallback(
     (picked: SlotDTO) => {
       setSlot(picked);
-      track('slot_selected', { business_id: businessId, locale });
+      track('slot_selected', { business_id: businessId });
       goStep('details');
     },
-    [goStep, businessId, locale],
+    [goStep, businessId],
   );
 
   const onConfirm = useCallback(
@@ -121,23 +136,14 @@ export function BookingFlow({ bundle, locale, source }: Props) {
           staffMemberId: staffMemberId ?? null,
           startsAt: slot.startsAtIso,
           guest,
-          locale,
           source,
         });
         if (res.ok) {
-          // Cierre del funnel de la booking page. `with_deposit` = fue al checkout.
+          // Cierre del funnel de la booking page.
           track('booking_confirmed', {
             business_id: businessId,
-            locale,
-            with_deposit: res.status === 'pending_payment',
           });
-          // Anticipo: MP nos devolvió la URL del checkout hospedado. Redirigimos;
-          // la confirmación real llega por webhook (no por el retorno).
-          if (res.status === 'pending_payment' && res.checkoutUrl) {
-            window.location.href = res.checkoutUrl;
-            return;
-          }
-          setResult({ token: res.token, status: res.status });
+          setToken(res.token);
           setStep('confirm');
         } else if (res.reason === 'slot_taken' || res.reason === 'slot_unavailable') {
           // Perdió la carrera: de vuelta a elegir hora con el aviso.
@@ -149,123 +155,133 @@ export function BookingFlow({ bundle, locale, source }: Props) {
         }
       });
     },
-    [businessId, locale, service, slot, source, staffMemberId],
+    [businessId, service, slot, source, staffMemberId],
   );
 
   const stepIndex = ORDER.indexOf(step);
-  const canGoBack = step !== 'service' && step !== 'confirm';
+  const stateOf = (id: StepId) => {
+    const index = ORDER.indexOf(id);
+    return index < stepIndex ? 'done' : index === stepIndex ? 'active' : 'todo';
+  };
+  // Mientras se crea la reserva no se puede cambiar lo que se está enviando.
+  const edit = (id: StepId) => (isPending ? undefined : () => goStep(id));
 
-  const back = useCallback(() => {
-    if (step === 'staff') goStep('service');
-    else if (step === 'datetime') goStep('staff');
-    else if (step === 'details') goStep('datetime');
-  }, [goStep, step]);
+  const proName = selectedStaff?.name ?? (staffMemberId === null ? t('staff.any') : null);
+  const staffIsChoice = capableStaff.length > 1 || bundle.locations.length > 0;
+  const tz = bundle.business.timezone;
 
-  // Navegación por el stepper de desktop: solo a pasos ya completados.
-  const goToIndex = useCallback(
-    (i: number) => {
-      const target = ORDER[i];
-      if (target && i < stepIndex) goStep(target);
-    },
-    [goStep, stepIndex],
-  );
+  if (step === 'confirm' && service && slot && token) {
+    return (
+      <>
+        <BusinessHeader business={bundle.business} />
+        <ConfirmationStep
+          business={bundle.business}
+          service={service}
+          slot={slot}
+          proName={proName ?? t('staff.any')}
+          locale={locale}
+          token={token}
+        />
+      </>
+    );
+  }
 
   return (
-    <div className="lg:grid lg:grid-cols-[360px_1fr] lg:items-start lg:gap-8 lg:py-8">
-      {/* Rail lateral (desktop): perfil + "Tu reserva". */}
-      <BookingAside
-        business={bundle.business}
-        policies={bundle.policies}
-        service={service}
-        staff={selectedStaff}
-        anyStaff={staffMemberId === null}
-        slot={slot}
-        locale={locale}
-      />
+    <>
+      <BusinessHeader business={bundle.business} />
 
-      <div className="min-w-0">
-        {/* Stepper numerado (desktop). */}
-        <div className="mb-6 hidden lg:block">
-          <BookingStepper currentIndex={stepIndex} onGoto={goToIndex} />
-        </div>
-
-        {/* Card principal con los pasos. */}
-        <div className="bg-surface sm:rounded-card sm:border-border flex min-h-full flex-col overflow-hidden sm:border">
-          {/* Barra de progreso + back: solo móvil (desktop usa el stepper de arriba). */}
-          {step !== 'confirm' && (
-            <div className="flex items-center gap-3 px-5 pt-4 pb-2 lg:hidden">
-              <button
-                type="button"
-                onClick={back}
-                aria-label={t('back')}
-                className={cn(
-                  'text-ink flex size-8 items-center justify-center rounded-full transition-colors',
-                  canGoBack ? 'hover:bg-surface-alt' : 'pointer-events-none opacity-0',
-                )}
-              >
-                <ChevronLeft className="size-5" aria-hidden="true" />
-              </button>
-              <ol className="flex flex-1 gap-1.5" aria-label={`${stepIndex + 1}/${ORDER.length}`}>
-                {ORDER.map((s, i) => (
-                  <li
-                    key={s}
-                    className={cn(
-                      'h-1 flex-1 rounded-full transition-colors',
-                      i <= stepIndex ? 'bg-ink' : 'bg-border',
-                    )}
-                  />
-                ))}
-              </ol>
-            </div>
-          )}
-
-          {step === 'service' && (
-            <ServiceStep bundle={bundle} locale={locale} onSelect={onSelectService} />
-          )}
-
-          {step === 'staff' && service && (
-            <StaffStep service={service} staff={capableStaff} onSelect={onSelectStaff} />
-          )}
-
-          {step === 'datetime' && service && (
-            <DateTimeStep
-              business={bundle.business}
-              policies={bundle.policies}
-              service={service}
-              staffMemberId={staffMemberId ?? null}
+      <div className="mx-auto w-full max-w-[1080px] px-5 pb-12 sm:px-6 lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-14 lg:pt-3">
+        <ol>
+          <StepRow
+            label={t('steps.service')}
+            heading={t('profile.chooseService')}
+            state={stateOf('service')}
+            value={service?.name}
+            detail={
+              service
+                ? `${t('profile.minutes', { count: service.durationMin })} · ${formatMoney(service.priceAmount, bundle.business.currency, locale)}`
+                : undefined
+            }
+            onEdit={edit('service')}
+          >
+            <ServiceStep
+              services={bundle.services}
+              currency={bundle.business.currency}
               locale={locale}
-              conflict={conflict}
-              onPick={onPickSlot}
+              onSelect={onSelectService}
             />
-          )}
+          </StepRow>
 
-          {step === 'details' && service && slot && (
-            <DetailsStep
-              business={bundle.business}
-              policies={bundle.policies}
-              service={service}
-              slot={slot}
-              staff={selectedStaff}
-              locale={locale}
-              submitting={isPending}
-              error={conflict}
-              onConfirm={onConfirm}
+          <StepRow
+            label={t('steps.professional')}
+            heading={t('staff.title')}
+            state={stateOf('staff')}
+            value={proName ?? undefined}
+            onEdit={staffIsChoice ? edit('staff') : undefined}
+          >
+            <StaffStep
+              staff={capableStaff}
+              onSelect={onSelectStaff}
+              locations={bundle.locations}
+              locationId={locationId}
+              onSelectLocation={setLocationId}
             />
-          )}
+          </StepRow>
 
-          {step === 'confirm' && service && slot && result && (
-            <ConfirmationStep
-              business={bundle.business}
-              service={service}
-              slot={slot}
-              staff={selectedStaff}
-              locale={locale}
-              token={result.token}
-              status={result.status}
-            />
-          )}
+          <StepRow
+            label={t('steps.datetime')}
+            heading={t('datetime.title')}
+            state={stateOf('datetime')}
+            value={
+              slot
+                ? `${formatLongDate(new Date(slot.startsAtIso), tz, locale)}, ${formatSlotTime(new Date(slot.startsAtIso), tz, locale)}`
+                : undefined
+            }
+            onEdit={edit('datetime')}
+          >
+            {service && (
+              <DateTimeStep
+                business={bundle.business}
+                service={service}
+                staffMemberId={staffMemberId ?? null}
+                locationId={locationId}
+                locale={locale}
+                conflict={conflict}
+                onPick={onPickSlot}
+              />
+            )}
+          </StepRow>
+
+          <StepRow
+            label={t('steps.details')}
+            heading={t('details.title')}
+            state={stateOf('details')}
+          >
+            {service && (
+              <DetailsStep
+                business={bundle.business}
+                service={service}
+                locale={locale}
+                values={guest}
+                onChange={setGuest}
+                submitting={isPending}
+                error={conflict}
+                onConfirm={onConfirm}
+              />
+            )}
+          </StepRow>
+        </ol>
+
+        <div className="lg:sticky lg:top-6 lg:pt-5">
+          <BookingAside
+            business={bundle.business}
+            service={service}
+            proName={proName}
+            slot={slot}
+            locale={locale}
+          />
         </div>
       </div>
-    </div>
+    </>
   );
 }

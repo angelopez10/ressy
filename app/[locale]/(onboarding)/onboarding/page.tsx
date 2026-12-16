@@ -18,10 +18,10 @@ export default async function OnboardingPage({ params }: Props) {
   setRequestLocale(locale);
 
   const user = await getUser();
-  if (!user) redirect(`/${locale}/login`);
+  if (!user) redirect('/login');
 
   const business = await getUserBusiness();
-  if (business?.isPublished) redirect(`/${locale}/dashboard`);
+  if (business?.isPublished) redirect('/dashboard');
 
   const draft = await loadOnboardingDraft();
 

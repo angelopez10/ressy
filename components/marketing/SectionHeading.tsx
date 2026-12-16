@@ -1,22 +1,6 @@
 import { cn } from '@/lib/utils';
 
-/**
- * Encabezado centrado de sección: eyebrow en acento + h2. Reutilizado por casi
- * todas las bandas de la landing para mantener el mismo ritmo vertical.
- */
-export function SectionHeading({
-  eyebrow,
-  title,
-  className,
-}: {
-  eyebrow: string;
-  title: string;
-  className?: string;
-}) {
-  return (
-    <div className={cn('mx-auto max-w-2xl text-center', className)}>
-      <p className="text-accent text-xs font-bold tracking-[0.1em] uppercase">{eyebrow}</p>
-      <h2 className="text-h2 text-ink mt-2.5 text-balance">{title}</h2>
-    </div>
-  );
+/** Título de sección de la landing, alineado a la izquierda como el resto del contenido. */
+export function SectionHeading({ title, className }: { title: string; className?: string }) {
+  return <h2 className={cn('text-h2 text-ink max-w-[18ch] text-balance', className)}>{title}</h2>;
 }

@@ -25,7 +25,6 @@ export type Business = {
   timezone: string;
   /** ISO 4217. */
   currency: string;
-  bookingLocale: 'es' | 'en';
   logoUrl: string | null;
   accentColor: string | null;
   isPublished: boolean;
@@ -66,7 +65,6 @@ export type Customer = {
   /** Nota interna del negocio. Nunca renderizar en la booking page. */
   notes: string | null;
   tags: string[];
-  locale: 'es' | 'en';
 };
 
 export type Booking = {
@@ -116,20 +114,12 @@ export type BusinessPolicies = {
   minLeadTimeMin: number;
   maxAdvanceDays: number;
   cancellationWindowHours: number;
-  depositType: Enums<'deposit_type'>;
-  depositPercent: number | null;
-  depositAmount: number | null;
-  noShowFeeAmount: number;
 };
 
 // ---------------------------------------------------------------------------
 // Mappers  (Row → dominio)
 // ---------------------------------------------------------------------------
 
-function asLocale(value: string): 'es' | 'en' {
-  // La DB lo restringe con un CHECK, pero el tipo generado es `string`.
-  return value === 'en' ? 'en' : 'es';
-}
 
 export function toBusiness(row: Tables<'businesses'>): Business {
   return {
@@ -139,7 +129,6 @@ export function toBusiness(row: Tables<'businesses'>): Business {
     category: row.category,
     timezone: row.timezone,
     currency: row.currency,
-    bookingLocale: asLocale(row.booking_locale),
     logoUrl: row.logo_url,
     accentColor: row.accent_color,
     isPublished: row.is_published,
@@ -184,7 +173,6 @@ export function toCustomer(row: Tables<'customers'>): Customer {
     phone: row.phone,
     notes: row.notes,
     tags: row.tags,
-    locale: asLocale(row.locale),
   };
 }
 
@@ -239,10 +227,6 @@ export function toBusinessPolicies(row: Tables<'business_policies'>): BusinessPo
     minLeadTimeMin: row.min_lead_time_min,
     maxAdvanceDays: row.max_advance_days,
     cancellationWindowHours: row.cancellation_window_hours,
-    depositType: row.deposit_type,
-    depositPercent: row.deposit_percent,
-    depositAmount: row.deposit_amount,
-    noShowFeeAmount: row.no_show_fee_amount,
   };
 }
 

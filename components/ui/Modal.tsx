@@ -62,10 +62,10 @@ export function Modal({
 
   const panelShape =
     side === 'right'
-      ? 'h-full w-full max-w-sm rounded-l-modal'
+      ? 'animate-panel-in h-full w-full max-w-sm'
       : side === 'bottom'
-        ? 'w-full rounded-t-modal max-h-[90vh]'
-        : 'w-full max-w-lg rounded-modal max-h-[90vh]';
+        ? 'animate-sheet-in rounded-t-modal max-h-[90vh] w-full'
+        : 'animate-dialog-in rounded-modal max-h-[90vh] w-full max-w-lg';
 
   return createPortal(
     <div className={cn('fixed inset-0 z-[100] flex', positioning)}>
@@ -74,7 +74,7 @@ export function Modal({
         aria-hidden="true"
         tabIndex={-1}
         onClick={onClose}
-        className="absolute inset-0 bg-ink/40"
+        className="animate-fade-in bg-ink/40 absolute inset-0"
       />
       <div
         ref={panelRef}
@@ -112,7 +112,7 @@ export function ModalHeader({
         type="button"
         onClick={onClose}
         aria-label={closeLabel}
-        className="text-ink-secondary hover:bg-surface-alt hover:text-ink flex size-9 items-center justify-center rounded-full transition-colors"
+        className="text-ink-secondary hover:bg-surface-alt hover:text-ink rounded-button flex size-9 items-center justify-center transition-colors"
       >
         <X className="size-5" aria-hidden="true" />
       </button>

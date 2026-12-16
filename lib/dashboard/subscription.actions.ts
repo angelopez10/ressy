@@ -1,173 +1,177 @@
 'use server';
 
 /**
- * Acciones del dashboard para la SUSCRIPCIÓN del plan (Mercado Pago preapproval,
- * cuenta de Ressy). Distinto de payments.actions.ts (anticipos, cuenta del
- * negocio). Todo pasa por la capa de billing (`SubscriptionBilling`); la
- * transición de tier/estado la decide el WEBHOOK, no estas acciones.
+ * Suscripción del negocio a un plan de Ressy (Paddle, vía `SubscriptionBilling`).
+ * Estas acciones piden cambios al proveedor; el plan guardado en la DB solo se
+ * mueve con el estado que el proveedor devuelve (`syncSubscription`).
  */
 
-import { createClient } from '@/lib/db/server';
 import { createServiceClient } from '@/lib/db/service';
 import { getSubscriptionBilling } from '@/lib/payments';
-import { getMpTestPayerEmail } from '@/lib/payments/env';
-import type { BillingCycle } from '@/lib/plans/config';
+import type { PaidTier, SubscriptionInfo } from '@/lib/payments/billing.types';
+import { syncSubscription } from '@/lib/payments/sync';
+import { allowsExtraSeats, staffLimitWithSeats } from '@/lib/plans/config';
 import { getWritableDashboardContext } from './context';
 
-type UpgradeResult = { ok: true; checkoutUrl: string } | { ok: false; error: string };
-type CancelResult = { ok: true } | { ok: false; error: string };
+type ActionResult = { ok: true } | { ok: false; error: string };
+/** `checkoutUrl: null` ⇒ ya estaba suscrito y el cambio quedó hecho, sin checkout. */
+type UpgradeResult = { ok: true; checkoutUrl: string | null } | { ok: false; error: string };
 
-const PAID_TIERS = ['solo', 'team', 'studio'] as const;
-type PaidTier = (typeof PAID_TIERS)[number];
+const PAID_TIERS: readonly string[] = ['solo', 'team', 'studio'] satisfies PaidTier[];
+const isPaidTier = (tier: string): tier is PaidTier => PAID_TIERS.includes(tier);
 
-async function requireAdmin() {
+/** Contexto de dueño/admin + su suscripción. `null` si no puede tocar el billing. */
+async function loadSubscription() {
   // Escritura ⇒ contexto escribible: bloquea la impersonación de soporte.
   const ctx = await getWritableDashboardContext();
   if (!ctx || (ctx.role !== 'owner' && ctx.role !== 'admin')) return null;
-  return ctx;
+
+  const db = createServiceClient();
+  const { data: sub } = await db
+    .from('subscriptions')
+    .select('status, paddle_subscription_id, paddle_customer_id, billing_cycle, extra_seats')
+    .eq('business_id', ctx.business.id)
+    .maybeSingle();
+  return { ctx, db, sub, businessId: ctx.business.id };
+}
+
+/** Pide un cambio al proveedor y guarda el estado que devuelve. */
+async function applyChange(
+  db: ReturnType<typeof createServiceClient>,
+  businessId: string,
+  change: () => Promise<SubscriptionInfo>,
+): Promise<ActionResult> {
+  try {
+    const result = await syncSubscription(db, await change());
+    return result === 'error' ? { ok: false, error: 'apply' } : { ok: true };
+  } catch (e) {
+    console.error('[billing] el proveedor rechazó el cambio', {
+      business_id: businessId,
+      error: String(e),
+    });
+    return { ok: false, error: 'providerError' };
+  }
 }
 
 /**
- * Inicia la contratación de un plan pago: crea el preapproval en MP y devuelve la
- * URL para autorizar el cobro recurrente. NO cambia el tier — eso lo confirma el
- * webhook cuando MP autoriza el primer pago.
+ * Contrata un plan pago o cambia el actual. Sin suscripción, devuelve la URL del
+ * checkout. Con una en curso la modifica y cobra ahora la diferencia prorrateada:
+ * abrir otro checkout dejaría al negocio pagando dos.
  */
 export async function startSubscriptionUpgrade(
   tier: string,
   cycle: string,
-  locale: string,
-  /** Ruta de retorno tras el checkout (default: tab de plan). El onboarding pasa 'welcome'. */
-  returnPath?: string,
+  origin: 'dashboard' | 'onboarding' = 'dashboard',
 ): Promise<UpgradeResult> {
-  const ctx = await requireAdmin();
-  if (!ctx) return { ok: false, error: 'notAuthorized' };
+  const loaded = await loadSubscription();
+  if (!loaded) return { ok: false, error: 'notAuthorized' };
+  const { db, sub, businessId } = loaded;
 
-  if (!PAID_TIERS.includes(tier as PaidTier)) return { ok: false, error: 'invalidTier' };
+  if (!isPaidTier(tier)) return { ok: false, error: 'invalidTier' };
   if (cycle !== 'monthly' && cycle !== 'yearly') return { ok: false, error: 'invalidCycle' };
-
-  // Billing por MP es CLP-only por ahora (Stripe/USD es sesión futura).
-  if (ctx.business.currency.toUpperCase() !== 'CLP') return { ok: false, error: 'currencyUnsupported' };
 
   const billing = getSubscriptionBilling();
   if (!billing.isConfigured()) return { ok: false, error: 'unconfigured' };
 
-  const db = await createClient();
-  const {
-    data: { user },
-  } = await db.auth.getUser();
-  // En sandbox, MP exige payer de prueba (ver getMpTestPayerEmail); en prod se usa
-  // el email real del dueño logueado.
-  const payerEmail = getMpTestPayerEmail() ?? user?.email;
-  if (!payerEmail) return { ok: false, error: 'noEmail' };
+  const extraSeats = allowsExtraSeats(tier) ? (sub?.extra_seats ?? 0) : 0;
+  const plan = { businessId, tier, cycle, extraSeats } as const;
 
-  let checkout;
+  // 'unpaid' = Paddle dejó de cobrarla y no admite cambios: se contrata de nuevo.
+  const subscriptionId = sub?.status === 'unpaid' ? null : sub?.paddle_subscription_id;
+  if (subscriptionId) {
+    const res = await applyChange(db, businessId, () =>
+      billing.updateSubscription(subscriptionId, plan, 'now'),
+    );
+    return res.ok ? { ok: true, checkoutUrl: null } : res;
+  }
+
   try {
-    checkout = await billing.createSubscription({
-      businessId: ctx.business.id,
-      tier: tier as PaidTier,
-      cycle: cycle as BillingCycle,
-      payerEmail,
-      locale: locale === 'en' ? 'en' : 'es',
-      returnPath,
+    const { checkoutUrl } = await billing.createCheckout({
+      ...plan,
+      customerId: sub?.paddle_customer_id ?? null,
+      origin: origin === 'onboarding' ? 'onboarding' : 'dashboard',
     });
+    return { ok: true, checkoutUrl };
   } catch (e) {
-    console.error('subscription upgrade failed', { business_id: ctx.business.id, tier, error: String(e) });
+    console.error('[billing] no se pudo crear el checkout', {
+      business_id: businessId,
+      tier,
+      error: String(e),
+    });
     return { ok: false, error: 'providerError' };
   }
-
-  // Enlaza el preapproval al negocio de una (service role: subscriptions es
-  // write deny-all bajo RLS). El tier/estado los sincroniza el webhook.
-  const svc = createServiceClient();
-  await svc
-    .from('subscriptions')
-    .update({ billing_provider: 'mercadopago', mp_preapproval_id: checkout.providerRef })
-    .eq('business_id', ctx.business.id);
-
-  return { ok: true, checkoutUrl: checkout.checkoutUrl };
 }
 
 /**
- * Reconcilia el estado del plan consultando el preapproval REAL en MP y
- * aplicándolo por la misma RPC central que el webhook. NO confía en el redirect:
- * va a la API de MP a buscar el estado autoritativo. Sirve como (a) respaldo si
- * el webhook se pierde —clásico en el sandbox— y (b) auto-sync al volver del
- * checkout. Solo toca el preapproval del PROPIO negocio.
+ * Al volver del checkout, consulta el pago y aplica el plan sin esperar al webhook.
+ * El id viene de la URL, así que se comprueba que la suscripción sea del negocio.
  */
-export async function reconcileSubscription(): Promise<
-  { ok: true; changed: boolean } | { ok: false; error: string }
-> {
-  const ctx = await requireAdmin();
-  if (!ctx) return { ok: false, error: 'notAuthorized' };
-
-  const svc = createServiceClient();
-  const { data: sub } = await svc
-    .from('subscriptions')
-    .select('mp_preapproval_id')
-    .eq('business_id', ctx.business.id)
-    .maybeSingle();
-  if (!sub?.mp_preapproval_id) return { ok: false, error: 'noSubscription' };
+export async function confirmCheckout(
+  checkoutId: string,
+): Promise<{ status: 'active' | 'pending' | 'error' }> {
+  const loaded = await loadSubscription();
+  if (!loaded || !/^txn_[a-z\d]+$/.test(checkoutId)) return { status: 'error' };
+  const { db, businessId } = loaded;
 
   const billing = getSubscriptionBilling();
-  let info;
   try {
-    info = await billing.getSubscription(sub.mp_preapproval_id);
+    const subscriptionId = await billing.subscriptionForCheckout(checkoutId);
+    if (!subscriptionId) return { status: 'pending' };
+    const info = await billing.getSubscription(subscriptionId);
+    if (info.plan?.businessId !== businessId) return { status: 'error' };
+    return { status: (await syncSubscription(db, info)) === 'error' ? 'error' : 'active' };
   } catch (e) {
-    console.error('subscription reconcile failed', { business_id: ctx.business.id, error: String(e) });
-    return { ok: false, error: 'providerError' };
+    console.error('[billing] no se pudo confirmar el checkout', {
+      business_id: businessId,
+      error: String(e),
+    });
+    return { status: 'error' };
   }
-
-  // Defensa de tenant: el preapproval debe ser de ESTE negocio.
-  if (info.businessId !== ctx.business.id) return { ok: false, error: 'mismatch' };
-  if (info.status === 'active' && !info.tier) return { ok: true, changed: false };
-
-  const { error } = await svc.rpc('subscription_apply_mp_event', {
-    p_business_id: info.businessId,
-    p_tier: info.tier ?? 'free',
-    p_status: info.status,
-    p_mp_preapproval_id: info.externalId,
-    p_mp_payer_id: info.payerId,
-    p_current_period_end: info.currentPeriodEnd,
-    p_cancel_at_period_end: info.status === 'canceled',
-  });
-  if (error) {
-    console.error('subscription reconcile apply failed', { business_id: ctx.business.id, message: error.message });
-    return { ok: false, error: 'apply' };
-  }
-
-  return { ok: true, changed: info.status === 'active' };
 }
 
 /**
- * Cancela la suscripción: detiene el cobro recurrente en MP y marca la baja al
- * fin del período pagado. El negocio conserva su plan hasta `current_period_end`;
- * el job `subscription_expire_downgrade` lo baja a Free al vencer.
+ * Cambia los profesionales por sobre la base del plan (solo Studio). Rigen de
+ * inmediato y la diferencia se suma al próximo cobro.
  */
-export async function cancelSubscription(): Promise<CancelResult> {
-  const ctx = await requireAdmin();
-  if (!ctx) return { ok: false, error: 'notAuthorized' };
+export async function setExtraSeats(seats: number): Promise<ActionResult> {
+  const loaded = await loadSubscription();
+  if (!loaded) return { ok: false, error: 'notAuthorized' };
+  const { ctx, db, sub, businessId } = loaded;
 
-  const svc = createServiceClient();
-  const { data: sub } = await svc
-    .from('subscriptions')
-    .select('mp_preapproval_id')
-    .eq('business_id', ctx.business.id)
-    .maybeSingle();
-  if (!sub?.mp_preapproval_id) return { ok: false, error: 'noSubscription' };
+  if (!Number.isInteger(seats) || seats < 0 || seats > 85)
+    return { ok: false, error: 'invalidSeats' };
+  const { tier } = ctx;
+  if (!isPaidTier(tier) || !allowsExtraSeats(tier)) return { ok: false, error: 'seatsPlan' };
+  const subscriptionId = sub?.paddle_subscription_id;
+  if (!subscriptionId) return { ok: false, error: 'noSubscription' };
+  if (sub.extra_seats === seats) return { ok: true };
 
-  const billing = getSubscriptionBilling();
-  try {
-    await billing.cancel(sub.mp_preapproval_id);
-  } catch (e) {
-    console.error('subscription cancel failed', { business_id: ctx.business.id, error: String(e) });
-    return { ok: false, error: 'providerError' };
-  }
+  // No se baja del cupo en uso: sería dejar de cobrar por gente que sigue trabajando.
+  const { count, error } = await db
+    .from('staff_members')
+    .select('id', { count: 'exact', head: true })
+    .eq('business_id', businessId)
+    .eq('is_active', true);
+  if (error || count === null) return { ok: false, error: 'apply' };
+  if (staffLimitWithSeats(tier, seats) < count) return { ok: false, error: 'seatsBelowUsage' };
 
-  // Optimista: el webhook confirmará el estado 'canceled'. La baja a Free la hace
-  // el job de expiración cuando venza el período.
-  await svc
-    .from('subscriptions')
-    .update({ cancel_at_period_end: true })
-    .eq('business_id', ctx.business.id);
+  const cycle = sub.billing_cycle === 'yearly' ? 'yearly' : 'monthly';
+  return applyChange(db, businessId, () =>
+    getSubscriptionBilling().updateSubscription(
+      subscriptionId,
+      { businessId, tier, cycle, extraSeats: seats },
+      'next_payment',
+    ),
+  );
+}
 
-  return { ok: true };
+/** Cancela al final del período pagado; hasta entonces el negocio conserva su plan. */
+export async function cancelSubscription(): Promise<ActionResult> {
+  const loaded = await loadSubscription();
+  if (!loaded) return { ok: false, error: 'notAuthorized' };
+  const { db, sub, businessId } = loaded;
+  const subscriptionId = sub?.paddle_subscription_id;
+  if (!subscriptionId) return { ok: false, error: 'noSubscription' };
+
+  return applyChange(db, businessId, () => getSubscriptionBilling().cancel(subscriptionId));
 }

@@ -10,7 +10,6 @@ import { Field } from './fields';
 export interface PageState {
   slug: string;
   accentColor: string;
-  bookingLocale: 'es' | 'en';
   logoUrl: string | null;
 }
 
@@ -21,14 +20,12 @@ export function Step4Page({
   onChange,
   businessId,
   businessName,
-  locale,
   error,
 }: {
   value: PageState;
   onChange: (v: PageState) => void;
   businessId: string;
   businessName?: string;
-  locale: 'es' | 'en';
   error: string | null;
 }) {
   const t = useTranslations('onboarding.step4');
@@ -156,25 +153,6 @@ export function Step4Page({
           </div>
         </Field>
 
-        {/* Idioma de la página */}
-        <Field label={t('language')}>
-          <div className="border-border rounded-button inline-flex border p-1">
-            {(['es', 'en'] as const).map((l) => (
-              <button
-                key={l}
-                type="button"
-                onClick={() => set({ bookingLocale: l })}
-                className={cn(
-                  'rounded-button text-small px-4 py-1.5 font-semibold transition-colors',
-                  value.bookingLocale === l ? 'bg-ink text-white' : 'text-ink-secondary',
-                )}
-              >
-                {l === 'es' ? 'Español' : 'English'}
-              </button>
-            ))}
-          </div>
-        </Field>
-
         {/* Preview */}
         <div>
           <p className="text-ink-tertiary mb-2 text-xs font-semibold tracking-wide uppercase">
@@ -201,7 +179,7 @@ export function Step4Page({
                 className="rounded-button text-small mt-3 flex h-9 items-center justify-center font-semibold text-white"
                 style={{ background: value.accentColor }}
               >
-                {locale === 'en' ? 'Book' : 'Reservar'}
+                Book
               </div>
             </div>
           </div>

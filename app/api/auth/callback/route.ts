@@ -7,7 +7,7 @@ import { createClient } from '@/lib/db/server';
  * mandamos al usuario a `next` (por defecto el onboarding).
  *
  * Vive bajo `/api` a propósito: así el matcher del middleware de next-intl lo
- * ignora y no le mete prefijo de locale a la URL del callback.
+ * ignora y no la trata como una página.
  */
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
@@ -22,11 +22,11 @@ export async function GET(request: Request) {
     }
   }
 
-  return NextResponse.redirect(`${origin}/es/login?error=auth`);
+  return NextResponse.redirect(`${origin}/login?error=auth`);
 }
 
 /** Solo rutas internas relativas: nunca redirigir a un host externo (open redirect). */
 function safeNext(raw: string | null): string {
   if (raw && raw.startsWith('/') && !raw.startsWith('//')) return raw;
-  return '/es/onboarding';
+  return '/onboarding';
 }

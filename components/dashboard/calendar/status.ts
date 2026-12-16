@@ -31,7 +31,7 @@ export function statusStyle(status: Enums<'booking_status'>): StatusStyle {
     case 'no_show':
       return { bg: 'bg-surface-alt', bar: 'var(--color-ink-secondary)', muted: true, strike: true };
     case 'payment_expired':
-      // Anticipo no pagado a tiempo: apagada, el slot ya se liberó.
+      // Histórico (anticipos, retirados): apagada, el slot ya se liberó.
       return { bg: 'bg-surface-alt', bar: 'var(--color-ink-tertiary)', muted: true, strike: true };
   }
 }

@@ -42,7 +42,7 @@ Ressy maneja datos de clientes finales que **no son usuarios de Ressy**
 
 ## Eventos (server vs client)
 
-Propiedades comunes cuando aplican: `business_id`, `plan`, `locale`, `country`
+Propiedades comunes cuando aplican: `business_id`, `plan`, `country`
 (derivado de la moneda; nunca del visitante).
 
 ### Server-side (fuente de verdad — no manipulable por el cliente)
@@ -53,7 +53,7 @@ Propiedades comunes cuando aplican: `business_id`, `plan`, `locale`, `country`
 | `trial_started` | — | idem (arranque del trial) |
 | `onboarding_step_completed` | `step 1–5` | cada `save*` + `publishBusiness` |
 | `onboarding_completed` | — | `publishBusiness` |
-| `booking_created` | `origin`, `with_deposit` | `booking/actions` (sin anticipo), webhook (con anticipo), `dashboard/actions` (manual) |
+| `booking_created` | `origin` | `booking/actions`, `dashboard/actions` (manual) |
 | `first_booking_received` | — | mismo punto, solo si es la 1.ª real (ver abajo) |
 | `booking_completed` / `booking_no_show` | — | `dashboard/actions` (transición de negocio) |
 | `booking_cancelled` | `by` | `booking/actions` (client), `dashboard/actions` (business) |
@@ -72,7 +72,7 @@ Propiedades comunes cuando aplican: `business_id`, `plan`, `locale`, `country`
 | --- | --- | --- |
 | `booking_page_viewed` | — | `BookingFlow` (mount) |
 | `service_selected` / `slot_selected` / `booking_form_started` | — | `BookingFlow` (pasos) |
-| `booking_confirmed` | `with_deposit` | `BookingFlow` (éxito) |
+| `booking_confirmed` | — | `BookingFlow` (éxito) |
 | `booking_link_shared` | `channel` | `CalendarEmptyState`, `Step5Done` |
 | `upgrade_cta_clicked` | `from` | `DashboardBanners` |
 
@@ -83,14 +83,10 @@ del proveedor — ese puede contener el email/teléfono del destinatario.
 
 Lógica en `booking-events.ts::trackBookingCreated`:
 
-1. La reserva ya es **real** (confirmada) cuando se llama — sin anticipo al
-   crearse, con anticipo solo cuando el webhook confirmó el pago (`didConfirm`).
+1. La reserva ya es **real** (confirmada) cuando se llama.
 2. Se cuentan las reservas reales del negocio (excluye `pending_payment` /
    `payment_expired`) **incluida esta**. Si el total es **1**, es la primera ⇒
    se emite `first_booking_received`.
-3. **Dedup de webhooks:** el webhook solo llama cuando hubo transición real
-   (`booking_confirm_payment` devuelve `didConfirm`); un reintento no re-cuenta
-   ni re-emite. Cubierto por `booking-events.test.ts`.
 
 ## Funnels y dashboards a configurar en PostHog
 

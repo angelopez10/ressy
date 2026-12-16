@@ -11,8 +11,8 @@ export async function BookingFooter() {
   const tc = await getTranslations('common');
 
   return (
-    <footer className="text-ink-tertiary text-small flex items-center justify-center gap-1.5 py-6">
-      {t('poweredBy')} <span className="text-ink-secondary font-bold">{tc('brand')}</span>
+    <footer className="text-ink-secondary mx-auto w-full max-w-[1080px] px-5 py-6 text-sm sm:px-6">
+      {t('poweredBy')} <span className="text-ink font-semibold">{tc('brand')}</span>
     </footer>
   );
 }

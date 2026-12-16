@@ -63,13 +63,3 @@ export const IMPERSONATION_TTL_MINUTES = 30;
 
 export const ADMIN_SESSION_COOKIE = 'ressy_admin_session';
 export const IMPERSONATION_COOKIE = 'ressy_impersonation';
-
-/**
- * Tipo de cambio para el total de MRR en USD. Ressy NO convierte monedas
- * (CLAUDE.md §3): esto existe solo para la cifra de cabecera interna del panel,
- * y la UI la muestra siempre etiquetada como aproximada.
- */
-export function getUsdPerClp(): number {
-  const raw = Number(process.env.RESSY_USD_PER_CLP);
-  return Number.isFinite(raw) && raw > 0 ? raw : 0.00104;
-}

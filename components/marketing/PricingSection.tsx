@@ -1,133 +1,119 @@
 'use client';
 
 import { useState } from 'react';
-import { useLocale, useTranslations } from 'next-intl';
-import { Check } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { Link } from '@/lib/i18n/navigation';
-import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
+import { Segmented } from '@/components/ui/Segmented';
 import { cn } from '@/lib/utils';
 import {
   formatPlanPrice,
   PLAN_ORDER,
   PLANS,
   priceFor,
-  type Currency,
+  seatPrice,
   type PlanId,
 } from '@/lib/plans/config';
+import { RollingPrice } from './RollingPrice';
 import { SectionHeading } from './SectionHeading';
 
 /**
- * Cards de pricing. Precios, orden y card destacada salen de lib/plans/config.ts
+ * Planes. Precios, orden y plan destacado salen de lib/plans/config.ts
  * (fuente de verdad única); el copy (nombre, tagline, bullets) sale de i18n.
- *
- * Moneda: CLP en todos los locales por ahora (mercado principal LATAM/Chile).
- * La config trae también los precios USD; soportar por región es cambiar esta
- * constante por una detección cuando el routing exponga la señal de país.
  */
-const CURRENCY: Currency = 'clp';
-
 type TierCopy = { name: string; tagline: string; features: string[] };
 
 export function PricingSection() {
   const t = useTranslations('marketing.pricing');
-  const locale = useLocale();
   const [yearly, setYearly] = useState(false);
   const copy = t.raw('tiers') as Record<PlanId, TierCopy>;
 
-  const priceLabel = (id: PlanId) =>
-    formatPlanPrice(priceFor(id, CURRENCY, yearly ? 'yearly' : 'monthly'), CURRENCY, locale);
+  const formatPrice = (amount: number) => formatPlanPrice(amount);
+
+  /**
+   * El precio del asiento extra vive en la config, no en el copy: el bullet trae
+   * `{seatPrice}` y se resuelve acá.
+   */
+  const fillTokens = (id: PlanId, feature: string) =>
+    feature.replace('{seatPrice}', formatPrice(seatPrice(id)));
 
   return (
-    <section id="pricing" className="bg-surface-alt border-border border-y py-20 sm:py-24">
+    <section id="pricing" className="bg-surface-alt scroll-mt-16 py-20 sm:py-28">
       <div className="container-page">
-        <SectionHeading eyebrow={t('eyebrow')} title={t('title')} className="mb-4" />
-        <p className="text-ink-secondary mx-auto mb-8 max-w-md text-center text-sm">{t('trial')}</p>
-
-        {/* Toggle mensual / anual */}
-        <div className="mb-11 flex justify-center">
-          <div
-            className="border-border bg-surface rounded-button inline-flex items-center gap-1 border p-1"
-            role="group"
-            aria-label={t('title')}
-          >
-            <button
-              type="button"
-              onClick={() => setYearly(false)}
-              aria-pressed={!yearly}
-              className={cn(
-                'rounded-button px-4 py-2 text-sm font-semibold transition-colors',
-                yearly ? 'text-ink-secondary hover:text-ink' : 'bg-ink text-white',
-              )}
-            >
-              {t('monthly')}
-            </button>
-            <button
-              type="button"
-              onClick={() => setYearly(true)}
-              aria-pressed={yearly}
-              className={cn(
-                'rounded-button px-4 py-2 text-sm font-semibold transition-colors',
-                yearly ? 'bg-ink text-white' : 'text-ink-secondary hover:text-ink',
-              )}
-            >
-              {t('yearly')}
-            </button>
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <SectionHeading title={t('title')} />
+            <p className="text-ink-secondary mt-4">{t('trial')}</p>
           </div>
+          <Segmented
+            label={t('title')}
+            value={yearly ? 'yearly' : 'monthly'}
+            onChange={(cycle) => setYearly(cycle === 'yearly')}
+            options={[
+              { value: 'monthly', label: t('monthly') },
+              { value: 'yearly', label: t('yearly') },
+            ]}
+            className="bg-border self-start sm:self-auto"
+          />
         </div>
 
-        <div className="grid grid-cols-1 items-start gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        {/* Un solo panel dividido, no cuatro cards: los planes se comparan entre sí. */}
+        <div className="border-border bg-border rounded-card mt-10 grid gap-px overflow-hidden border sm:mt-12 sm:grid-cols-2 lg:grid-cols-4">
           {PLAN_ORDER.map((id) => {
             const plan = PLANS[id];
             const c = copy[id];
             if (!c) return null;
-            const isFree = plan.pricing[CURRENCY].monthly === 0;
+            const isFree = plan.pricing.monthly === 0;
             return (
-              <Card
+              // Los divisores son el `gap-px` del grid dejando ver su fondo: valen
+              // igual en 1, 2 o 4 columnas. Por eso cada celda es opaca.
+              <div
                 key={id}
                 className={cn(
-                  'relative flex h-full flex-col p-7',
-                  plan.popular && 'border-accent shadow-card border-2',
+                  'flex flex-col p-6',
+                  plan.popular ? 'bg-accent-hover text-accent-foreground' : 'bg-surface text-ink',
                 )}
               >
-                {plan.popular ? (
-                  <span className="bg-accent absolute -top-3 left-1/2 -translate-x-1/2 rounded-full px-3.5 py-1 text-xs font-bold whitespace-nowrap text-white">
-                    {t('popular')}
-                  </span>
-                ) : null}
-
-                <div className="text-ink text-lg font-bold">{c.name}</div>
-                <div className="text-ink-secondary mb-4 text-sm">{c.tagline}</div>
-
-                {/* Moneda y ciclo van bajo el monto: "29.900 CLP /año" en una sola
-                    línea desborda la card en el grid de 4 columnas. */}
-                <div className="mb-5">
-                  <div className="text-ink text-4xl font-extrabold tracking-tight">
-                    {priceLabel(id)}
-                  </div>
-                  <div className="text-ink-secondary text-sm">
-                    {CURRENCY.toUpperCase()}
-                    {!isFree ? (yearly ? t('perYear') : t('perMonth')) : ''}
-                  </div>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-lg font-semibold tracking-tight">{c.name}</h3>
+                  {plan.popular ? (
+                    <span className="text-[13px] font-semibold">{t('popular')}</span>
+                  ) : null}
                 </div>
+                <p className={cn('text-sm', !plan.popular && 'text-ink-secondary')}>{c.tagline}</p>
+
+                {/* Moneda y ciclo van bajo el monto: en una sola línea
+                    desborda la columna en el grid de 4. */}
+                <p className="mt-6">
+                  <span className="block text-4xl font-semibold tracking-tight">
+                    <RollingPrice
+                      value={priceFor(id, yearly ? 'yearly' : 'monthly')}
+                      format={formatPrice}
+                    />
+                  </span>
+                  <span className={cn('mt-1 block text-sm', !plan.popular && 'text-ink-secondary')}>
+                    USD
+                    {!isFree ? (yearly ? t('perYear') : t('perMonth')) : ''}
+                  </span>
+                </p>
 
                 <Button
-                  variant={plan.popular ? 'primary' : 'secondary'}
-                  className="mb-6 w-full"
+                  variant="secondary"
+                  className={cn(
+                    'mt-6 w-full',
+                    plan.popular && 'text-accent-hover border-transparent',
+                  )}
                   asChild
                 >
                   <Link href="/onboarding">{t('cta')}</Link>
                 </Button>
 
-                <ul className="flex flex-col gap-2.5">
+                <ul className="mt-6 flex flex-col gap-2.5 text-[15px] leading-snug">
                   {c.features.map((feature) => (
-                    <li key={feature} className="text-ink flex items-start gap-2.5 text-sm">
-                      <Check className="text-accent mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                      <span>{feature}</span>
-                    </li>
+                    <li key={feature}>{fillTokens(id, feature)}</li>
                   ))}
                 </ul>
-              </Card>
+              </div>
             );
           })}
         </div>

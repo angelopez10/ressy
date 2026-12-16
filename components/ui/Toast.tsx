@@ -42,16 +42,22 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
       {mounted &&
         createPortal(
-          <div className="fixed right-4 bottom-4 z-[200] flex flex-col gap-2" role="region" aria-live="polite">
+          <div
+            className="fixed right-4 bottom-4 z-[200] flex flex-col gap-2"
+            role="region"
+            aria-live="polite"
+          >
             {items.map((t) => (
               <div
                 key={t.id}
-                className="border-border bg-surface shadow-card flex items-center gap-3 rounded-xl border px-4 py-3"
+                className="border-border bg-surface shadow-card animate-dialog-in rounded-card flex items-center gap-3 border px-4 py-3"
               >
                 <span
                   className={cn(
                     'flex size-6 shrink-0 items-center justify-center rounded-full',
-                    t.tone === 'success' ? 'bg-success-soft text-success' : 'bg-warning-soft text-warning',
+                    t.tone === 'success'
+                      ? 'bg-success-soft text-success'
+                      : 'bg-warning-soft text-warning',
                   )}
                 >
                   {t.tone === 'success' ? (

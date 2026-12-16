@@ -105,12 +105,12 @@ export async function startOtpChallenge(identity: AdminIdentity): Promise<StartC
 
   const sent = await email.send({
     to: identity.email,
-    subject: `Ressy Admin · tu código es ${code}`,
+    subject: `Ressy Admin · your code is ${code}`,
     text: [
-      `Código de acceso al panel interno de Ressy: ${code}`,
+      `Your access code for the Ressy internal panel: ${code}`,
       '',
-      `Vence en ${ADMIN_OTP_TTL_MINUTES} minutos y sirve una sola vez.`,
-      'Si no fuiste vos, alguien tiene tu sesión de Ressy: avisá al equipo ahora.',
+      `It expires in ${ADMIN_OTP_TTL_MINUTES} minutes and works once.`,
+      "If this wasn't you, someone has access to your Ressy session: tell the team now.",
     ].join('\n'),
   });
 
@@ -131,7 +131,10 @@ export type VerifyResult =
  * Cualquier fallo devuelve un motivo genérico hacia la UI: no se distingue
  * "código incorrecto" de "no había desafío".
  */
-export async function verifyOtpAndElevate(identity: AdminIdentity, code: string): Promise<VerifyResult> {
+export async function verifyOtpAndElevate(
+  identity: AdminIdentity,
+  code: string,
+): Promise<VerifyResult> {
   const db = createAdminLookupClient();
   const { ip, userAgent } = await getRequestContext();
 

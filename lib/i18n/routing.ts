@@ -1,15 +1,16 @@
 import { defineRouting } from 'next-intl/routing';
 
 /**
- * CLAUDE.md §2: rutas `/es` y `/en`.
- * El default se negocia por `Accept-Language` (localeDetection), con `es` como
- * fallback cuando el header no matchea ninguno de los soportados.
+ * Ressy está solo en inglés y el idioma no aparece en la URL. next-intl se queda
+ * porque mantiene los textos fuera de los componentes (`messages/en.json`).
+ * Los links viejos con `/es` redirigen en `next.config.ts`; los de `/en`, acá.
  */
 export const routing = defineRouting({
-  locales: ['es', 'en'],
-  defaultLocale: 'es',
-  localeDetection: true,
-  localePrefix: 'always',
+  locales: ['en'],
+  defaultLocale: 'en',
+  localePrefix: 'never',
+  localeDetection: false,
+  localeCookie: false,
 });
 
 export type Locale = (typeof routing.locales)[number];

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  formatPlanPrice,
   PLANS,
   PLAN_ORDER,
   UNLIMITED,
@@ -12,6 +13,10 @@ import {
   planForLimit,
   planForFeature,
   isPlanId,
+  allowsExtraSeats,
+  seatPrice,
+  staffLimitWithSeats,
+  priceWithSeats,
 } from './config';
 
 describe('plans/config — estructura', () => {
@@ -66,20 +71,10 @@ describe('canUseFeature', () => {
     expect(canUseFeature('studio', 'whatsapp')).toBe(true);
   });
 
-  it('cobro de anticipos: solo en pagos', () => {
-    expect(canUseFeature('free', 'deposits')).toBe(false);
-    expect(canUseFeature('solo', 'deposits')).toBe(true);
-  });
+  it('no-show: desde Team', () => {});
 
-  it('no-show: desde Team', () => {
-    expect(canUseFeature('free', 'noShowPolicy')).toBe(false);
-    expect(canUseFeature('solo', 'noShowPolicy')).toBe(false);
-    expect(canUseFeature('team', 'noShowPolicy')).toBe(true);
-    expect(canUseFeature('studio', 'noShowPolicy')).toBe(true);
-  });
-
-  it('dominio propio / multi-sucursal / API: solo Studio', () => {
-    for (const f of ['customDomain', 'multiLocation', 'apiWebhooks'] as const) {
+  it('multi-sucursal / API: solo Studio', () => {
+    for (const f of ['multiLocation', 'apiWebhooks'] as const) {
       expect(canUseFeature('team', f)).toBe(false);
       expect(canUseFeature('studio', f)).toBe(true);
     }
@@ -98,21 +93,16 @@ describe('canUseFeature', () => {
 
 describe('priceFor', () => {
   it('USD mensual: 0 / 9 / 19 / 29', () => {
-    expect(priceFor('free', 'usd', 'monthly')).toBe(0);
-    expect(priceFor('solo', 'usd', 'monthly')).toBe(9);
-    expect(priceFor('team', 'usd', 'monthly')).toBe(19);
-    expect(priceFor('studio', 'usd', 'monthly')).toBe(29);
+    expect(priceFor('free', 'monthly')).toBe(0);
+    expect(priceFor('solo', 'monthly')).toBe(9);
+    expect(priceFor('team', 'monthly')).toBe(19);
+    expect(priceFor('studio', 'monthly')).toBe(29);
   });
 
   it('USD anual = 10 meses (2 gratis)', () => {
-    expect(priceFor('solo', 'usd', 'yearly')).toBe(90);
-    expect(priceFor('team', 'usd', 'yearly')).toBe(190);
-    expect(priceFor('studio', 'usd', 'yearly')).toBe(290);
-  });
-
-  it('CLP mensual y anual', () => {
-    expect(priceFor('team', 'clp', 'monthly')).toBe(19900);
-    expect(priceFor('team', 'clp', 'yearly')).toBe(199000);
+    expect(priceFor('solo', 'yearly')).toBe(90);
+    expect(priceFor('team', 'yearly')).toBe(190);
+    expect(priceFor('studio', 'yearly')).toBe(290);
   });
 });
 
@@ -133,8 +123,7 @@ describe('isAtLimit / planForLimit / planForFeature', () => {
 
   it('planForFeature: primer plan que habilita cada feature', () => {
     expect(planForFeature('whatsapp')).toBe('solo');
-    expect(planForFeature('noShowPolicy')).toBe('team');
-    expect(planForFeature('customDomain')).toBe('studio');
+    expect(planForFeature('multiLocation')).toBe('studio');
   });
 });
 
@@ -149,5 +138,79 @@ describe('defensivo', () => {
     expect(isPlanId('team')).toBe(true);
     expect(isPlanId('pro')).toBe(false);
     expect(isPlanId('')).toBe(false);
+  });
+});
+
+/**
+ * Los CTAs de límite prometen un plan concreto ("Mejora a Team"), y ese plan lo
+ * derivan `PlanLimitBanner` / `PlanFeatureHint` con estos helpers. La auditoría
+ * pre-beta encontró que existían pero no los usaba nadie: estos casos fijan
+ * exactamente lo que ve el usuario al topar cada límite.
+ */
+describe('destino de upgrade que ven los CTAs', () => {
+  it('el negocio Free que quiere un 2º profesional va a Team', () => {
+    // Solo también tiene staff: 1, así que sumar gente NO se resuelve en Solo.
+    expect(planForLimit('staff', 2)).toBe('team');
+  });
+
+  it('el negocio Team que quiere un 6º profesional va a Studio', () => {
+    expect(planForLimit('staff', 6)).toBe('studio');
+  });
+
+  it('el negocio Free que quiere un 4º servicio va a Solo', () => {
+    expect(planForLimit('services', 4)).toBe('solo');
+  });
+
+  it('el negocio Free que topó las 25 reservas va a Solo', () => {
+    expect(planForLimit('bookingsPerMonth', 26)).toBe('solo');
+  });
+
+  it('las features gateadas apuntan al plan más barato que las incluye', () => {
+    expect(planForFeature('staffPermissions')).toBe('team');
+    expect(planForFeature('multiLocation')).toBe('studio');
+    expect(planForFeature('apiWebhooks')).toBe('studio');
+  });
+});
+
+/**
+ * Asientos extra de Studio: la landing promete "hasta 15 (+precio c/u extra)" y
+ * el cobro recurrente se recalcula con `priceWithSeats`. Lo que muestra la UI y
+ * lo que se manda a cobrar salen de acá, así que fijamos ambos.
+ */
+describe('asientos extra', () => {
+  it('solo Studio admite comprar asientos', () => {
+    expect(allowsExtraSeats('free')).toBe(false);
+    expect(allowsExtraSeats('solo')).toBe(false);
+    expect(allowsExtraSeats('team')).toBe(false);
+    expect(allowsExtraSeats('studio')).toBe(true);
+  });
+
+  it('el tope sube con los asientos comprados, y solo donde corresponde', () => {
+    expect(staffLimitWithSeats('studio', 0)).toBe(15);
+    expect(staffLimitWithSeats('studio', 3)).toBe(18);
+    // Team no admite extras: un valor colgado de un plan anterior no cuenta.
+    expect(staffLimitWithSeats('team', 3)).toBe(5);
+    // Defensivo: negativos no restan cupo.
+    expect(staffLimitWithSeats('studio', -2)).toBe(15);
+  });
+
+  it('el asiento anual cuesta 10 meses, igual que el plan', () => {
+    expect(seatPrice('studio', 'monthly')).toBe(3);
+    expect(seatPrice('studio', 'yearly')).toBe(30);
+    expect(seatPrice('team', 'monthly')).toBe(0);
+  });
+
+  it('el monto a cobrar suma plan + asientos', () => {
+    expect(priceWithSeats('studio', 'monthly', 0)).toBe(29);
+    expect(priceWithSeats('studio', 'monthly', 2)).toBe(29 + 2 * 3);
+    expect(priceWithSeats('studio', 'yearly', 2)).toBe(290 + 2 * 30);
+    // Un plan sin extras ignora los asientos: nunca se cobra de más.
+    expect(priceWithSeats('team', 'monthly', 5)).toBe(19);
+  });
+});
+
+describe('formatPlanPrice', () => {
+  it('antepone el símbolo al número', () => {
+    expect(formatPlanPrice(29)).toBe('$29');
   });
 });

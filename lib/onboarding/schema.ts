@@ -73,7 +73,6 @@ export const pageStepSchema = z.object({
     .trim()
     .regex(/^#[0-9a-fA-F]{6}$/, 'colorInvalid')
     .default('#348D83'),
-  bookingLocale: z.enum(['es', 'en']),
 });
 
 export type PageStep = z.infer<typeof pageStepSchema>;

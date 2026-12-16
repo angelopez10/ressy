@@ -21,13 +21,12 @@ import {
   isRangeKey,
   type RangeKey,
 } from '@/lib/admin/queries';
-import { money } from '@/lib/admin/format';
 
 /**
  * Overview: la primera pantalla de la torre de control.
  *
  * TODO lo de acá sale de la propia DB, no de PostHog. Para dinero y estado la
- * fuente de verdad es esta DB + Mercado Pago; PostHog aparece recién en
+ * fuente de verdad es esta DB + Paddle; PostHog aparece recién en
  * Métricas, para lo que la DB no puede ver (embudos de navegación).
  *
  * El embudo de activación es exacto porque se deriva de datos duros:
@@ -36,11 +35,11 @@ import { money } from '@/lib/admin/format';
 export default async function OverviewPage({
   searchParams,
 }: {
-  searchParams: Promise<{ rango?: string }>;
+  searchParams: Promise<{ range?: string }>;
 }) {
   const actor = await requireAdmin();
   const params = await searchParams;
-  const range: RangeKey = isRangeKey(params.rango) ? params.rango : '30d';
+  const range: RangeKey = isRangeKey(params.range) ? params.range : '30d';
 
   const [stats, alerts, activity, mrrSeries] = await Promise.all([
     getOverviewStats(actor, range),
@@ -73,40 +72,33 @@ export default async function OverviewPage({
   const opsAlerts = [
     alerts.failedPayments > 0 && {
       color: 'var(--color-warning)',
-      title: `${alerts.failedPayments} ${alerts.failedPayments === 1 ? 'cobro fallido' : 'cobros fallidos'}`,
-      sub: 'Suscripciones en past_due / unpaid',
-      href: '/admin/negocios?estado=gracia',
-      cta: 'Revisar',
+      title: `${alerts.failedPayments} ${alerts.failedPayments === 1 ? 'failed payment' : 'failed payments'}`,
+      sub: 'Subscriptions in past_due / unpaid',
+      href: '/admin/businesses?status=gracia',
+      cta: 'Review',
     },
     webhookStale && {
       color: 'var(--color-warning)',
-      title: 'Sin webhooks recientes',
+      title: 'No recent webhooks',
       sub: alerts.lastWebhookAt
-        ? `El último se procesó ${timeAgo(alerts.lastWebhookAt)}`
-        : 'Todavía no se procesó ningún webhook de pago',
+        ? `The last one was processed ${timeAgo(alerts.lastWebhookAt)}`
+        : 'No payment webhook has been processed yet',
       href: null,
       cta: null,
     },
     alerts.failedNotifications > 0 && {
       color: '#B45309',
-      title: `${alerts.failedNotifications} recordatorios no salieron`,
-      sub: 'Envíos fallidos en las últimas 24 h',
+      title: `${alerts.failedNotifications} ${alerts.failedNotifications === 1 ? "reminder wasn't" : "reminders weren't"} sent`,
+      sub: 'Failed sends in the last 24 hours',
       href: null,
       cta: null,
     },
     alerts.trialsEnding > 0 && {
       color: '#B45309',
-      title: `${alerts.trialsEnding} en trial por vencer`,
-      sub: 'Vencen en menos de 48 h',
-      href: '/admin/negocios?trial=1',
-      cta: 'Ver',
-    },
-    alerts.stalePendingPayments > 0 && {
-      color: '#B45309',
-      title: `${alerts.stalePendingPayments} reservas colgadas`,
-      sub: 'En pending_payment con el TTL vencido: el job no las liberó',
-      href: null,
-      cta: null,
+      title: `${alerts.trialsEnding} ${alerts.trialsEnding === 1 ? 'trial' : 'trials'} ending soon`,
+      sub: 'Less than 48 hours left',
+      href: '/admin/businesses?trial=1',
+      cta: 'View',
     },
   ].filter(Boolean) as {
     color: string;
@@ -123,9 +115,9 @@ export default async function OverviewPage({
   } as const;
 
   const activityText = {
-    signup: 'se registró',
-    published: 'publicó su booking page',
-    subscription: 'movió su suscripción',
+    signup: 'signed up',
+    published: 'published their booking page',
+    subscription: 'changed their subscription',
   } as const;
 
   return (
@@ -133,15 +125,11 @@ export default async function OverviewPage({
       <div className="flex flex-col gap-4">
         {/* KPIs */}
         <div className="grid grid-cols-2 gap-3.5 md:grid-cols-3 xl:grid-cols-5">
+          <Kpi label="MRR (USD)" value={usd(stats.mrr.usd)} hint={`${stats.mrr.paying} paying`} />
           <Kpi
-            label="MRR (aprox. USD)"
-            value={usd(stats.mrr.totalUsd)}
-            hint={`${stats.mrr.paying} pagando`}
-          />
-          <Kpi
-            label="Negocios activos"
+            label="Active businesses"
             value={String(stats.businesses.active)}
-            hint={`${stats.businesses.total} en total`}
+            hint={`${stats.businesses.total} total`}
           />
           <Kpi
             label={`Signups (${range})`}
@@ -149,12 +137,12 @@ export default async function OverviewPage({
             delta={signupDelta === null ? null : { pct: signupDelta, good: signupDelta >= 0 }}
           />
           <Kpi
-            label="Conversión trial→pago"
+            label="Trial-to-paid conversion"
             value={`${conversion}%`}
-            hint={`${stats.trialConversion.paid} de ${stats.trialConversion.cohort}`}
+            hint={`${stats.trialConversion.paid} of ${stats.trialConversion.cohort}`}
           />
           <Kpi
-            label="Cancelaciones"
+            label="Cancellations"
             value={String(stats.churn.current)}
             delta={churnDelta === null ? null : { pct: churnDelta, good: churnDelta <= 0 }}
           />
@@ -163,28 +151,19 @@ export default async function OverviewPage({
         {/* MRR + embudo */}
         <div className="grid gap-4 lg:grid-cols-[1.55fr_1fr]">
           <Panel>
-            <PanelTitle aside="Snapshot diario">MRR en el tiempo</PanelTitle>
+            <PanelTitle aside="Daily snapshot">MRR over time</PanelTitle>
             <div className="px-5 pb-5">
               <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <span className="text-ink text-[26px] font-extrabold tracking-tight">
-                  {usd(stats.mrr.totalUsd)}
-                </span>
-                <span className="text-ink-secondary text-[13px]">
-                  {money(stats.mrr.usd, 'USD')} + {money(stats.mrr.clp, 'CLP')}
+                  {usd(stats.mrr.usd)}
                 </span>
               </div>
               <MrrChart points={mrrSeries} />
-              {/* Ressy no convierte monedas (CLAUDE.md §3): el total en USD es
-                  una referencia interna y se dice explícitamente. */}
-              <p className="text-ink-tertiary mt-3 text-[11px]">
-                El total en USD es aproximado: convierte CLP a un tipo de cambio fijo y
-                configurable. Las cifras por moneda son las exactas.
-              </p>
             </div>
           </Panel>
 
           <Panel>
-            <PanelTitle>Embudo de activación</PanelTitle>
+            <PanelTitle>Activation funnel</PanelTitle>
             <div className="flex flex-col gap-3.5 px-5 pb-5">
               <FunnelBar
                 label="Signups"
@@ -193,7 +172,7 @@ export default async function OverviewPage({
                 color="var(--color-accent)"
               />
               <FunnelBar
-                label="Onboarding completado"
+                label="Onboarding completed"
                 n={stats.funnel.onboarded}
                 total={stats.funnel.signups}
                 color="#3B8F86"
@@ -204,7 +183,7 @@ export default async function OverviewPage({
                 }
               />
               <FunnelBar
-                label="Primera reserva"
+                label="First booking"
                 n={stats.funnel.firstBooking}
                 total={stats.funnel.signups}
                 color="#5BA69E"
@@ -218,7 +197,7 @@ export default async function OverviewPage({
                 }
               />
               <p className="text-ink-tertiary mt-1 text-[11px]">
-                Medido sobre negocios creados en el período. Sale de la DB, no de PostHog.
+                Based on businesses created in this period. From the database, not PostHog.
               </p>
             </div>
           </Panel>
@@ -227,19 +206,17 @@ export default async function OverviewPage({
         {/* Actividad + alertas */}
         <div className="grid gap-4 lg:grid-cols-2">
           <Panel>
-            <PanelTitle>Actividad reciente</PanelTitle>
+            <PanelTitle>Recent activity</PanelTitle>
             <div className="px-5 pb-3">
               {activity.length === 0 ? (
-                <p className="text-ink-tertiary py-6 text-center text-[13px]">
-                  Todavía no hay movimiento.
-                </p>
+                <p className="text-ink-tertiary py-6 text-center text-[13px]">No activity yet.</p>
               ) : (
                 activity.map((a, i) => {
                   const Icon = activityIcon[a.kind];
                   return (
                     <Link
                       key={`${a.kind}-${a.businessId}-${i}`}
-                      href={`/admin/negocios/${a.businessId}`}
+                      href={`/admin/businesses/${a.businessId}`}
                       className="border-border hover:bg-surface-alt -mx-2 flex items-center gap-3 border-t px-2 py-2.5 first:border-t-0"
                     >
                       <span className="bg-accent-soft text-accent flex size-[30px] shrink-0 items-center justify-center rounded-lg">
@@ -269,13 +246,13 @@ export default async function OverviewPage({
                 ) : null
               }
             >
-              Alertas operativas
+              Operational alerts
             </PanelTitle>
             <div className="px-5 pb-4">
               {opsAlerts.length === 0 ? (
                 <p className="text-ink-secondary flex items-center gap-2 py-6 text-center text-[13px]">
                   <Radio className="text-success size-4" aria-hidden="true" />
-                  Todo tranquilo: sin cobros fallidos, webhooks al día.
+                  All clear: no failed payments, webhooks up to date.
                 </p>
               ) : (
                 opsAlerts.map((al, i) => (
@@ -308,16 +285,16 @@ export default async function OverviewPage({
 
         <p className="text-ink-tertiary flex items-center gap-2 text-[12px]">
           <CalendarClock className="size-3.5" aria-hidden="true" />
-          Período: {fmtDate(new Date(Date.now() - 1).toISOString())} · los importes de dinero salen
-          de esta DB y de Mercado Pago, nunca de analytics.
+          Period: {fmtDate(new Date(Date.now() - 1).toISOString())} · money figures come from this
+          database and Paddle, never from analytics.
         </p>
 
         {stats.businesses.suspended > 0 ? (
           <p className="text-warning flex items-center gap-2 text-[12px] font-semibold">
             <AlertTriangle className="size-3.5" aria-hidden="true" />
             {stats.businesses.suspended}{' '}
-            {stats.businesses.suspended === 1 ? 'cuenta suspendida' : 'cuentas suspendidas'} —
-            excluidas del MRR.
+            {stats.businesses.suspended === 1 ? 'suspended account' : 'suspended accounts'}, not
+            counted in MRR.
           </p>
         ) : null}
       </div>

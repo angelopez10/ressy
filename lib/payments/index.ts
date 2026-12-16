@@ -1,36 +1,16 @@
 import 'server-only';
 
 /**
- * Punto de entrada de la capa de pagos. La UI y los route handlers de negocio
- * piden un `PaymentProvider` acá — nunca instancian un proveedor concreto ni
- * llaman a su SDK/API directo (CLAUDE.md §3).
- *
- * Hoy Chile ⇒ Mercado Pago. Stripe (global) entra como otra implementación
- * detrás de la misma interfaz cuando toque.
+ * Punto de entrada de la capa de pagos. La UI y los route handlers piden acá un
+ * proveedor; nunca instancian uno concreto ni llaman a su API (CLAUDE.md §3).
  */
 
-import { MercadoPagoProvider } from './mercadopago/provider';
-import { MercadoPagoBilling } from './mercadopago/billing';
-import type { PaymentProvider } from './types';
+import { PaddleBilling } from './paddle/billing';
 import type { SubscriptionBilling } from './billing.types';
 
-let cachedProvider: MercadoPagoProvider | null = null;
-let cachedBilling: MercadoPagoBilling | null = null;
+const billing = new PaddleBilling();
 
-/** Provider de ANTICIPOS vigente. Por ahora siempre Mercado Pago (CLP/Chile). */
-export function getPaymentProvider(): PaymentProvider {
-  cachedProvider ??= new MercadoPagoProvider();
-  return cachedProvider;
-}
-
-/**
- * Billing de SUSCRIPCIONES del plan vigente. Por ahora Mercado Pago (CLP/Chile);
- * Stripe (USD, global) entra detrás de la misma interfaz cuando toque.
- */
+/** Suscripciones a los planes de Ressy. */
 export function getSubscriptionBilling(): SubscriptionBilling {
-  cachedBilling ??= new MercadoPagoBilling();
-  return cachedBilling;
+  return billing;
 }
-
-export type { PaymentProvider } from './types';
-export type { SubscriptionBilling } from './billing.types';

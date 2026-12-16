@@ -91,7 +91,7 @@ function makeCtx(over: Partial<BookingNotifCtx['booking']> & { tier?: BookingNot
     },
     service: { name: 'Corte', durationMin: 30 },
     staff: { name: 'Vane' },
-    customer: { fullName: 'Cami', email: 'cami@example.com', phone: over.phone ?? null, locale: 'es' },
+    customer: { fullName: 'Cami', email: 'cami@example.com', phone: over.phone ?? null },
     business: {
       id: 'biz1', name: 'Barbería', slug: 'barberia', timezone: 'America/Santiago', currency: 'CLP',
       tier: over.tier ?? 'free', address: null, logoUrl: null, accentColor: null,

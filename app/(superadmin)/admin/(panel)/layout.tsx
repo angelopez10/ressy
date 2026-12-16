@@ -21,7 +21,7 @@ export const revalidate = 0;
  *  - NO sos staff de Ressy → 404 (`notFound`, vía la ausencia de identidad).
  *    Un 403 confirmaría que la ruta existe; para el resto del mundo el panel
  *    simplemente no está.
- *  - SOS staff pero no superaste el OTP → redirect a /admin/acceso. Acá sí
+ *  - SOS staff pero no superaste el OTP → redirect a /admin/access. Acá sí
  *    conviene ser explícito: ya sabemos quién sos.
  *
  * ⚠️ Este layout NO es la barrera. En Next las server actions son endpoints
@@ -34,7 +34,7 @@ export default async function PanelLayout({ children }: { children: ReactNode })
 
   // Sin actor: ¿es falta de elevación o directamente no es admin?
   const identity = await getAdminIdentity();
-  if (identity) redirect('/admin/acceso');
+  if (identity) redirect('/admin/access');
 
   // No es staff de Ressy (o el panel no está configurado): el panel no existe.
   const { notFound } = await import('next/navigation');

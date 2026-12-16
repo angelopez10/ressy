@@ -38,13 +38,7 @@ export type BookingFailure =
   | 'error';
 
 export type CreateBookingResult =
-  | {
-      ok: true;
-      token: string;
-      status: Enums<'booking_status'>;
-      /** Presente solo cuando hay anticipo: URL del checkout de MP a la que redirigir. */
-      checkoutUrl?: string;
-    }
+  | { ok: true; token: string; status: Enums<'booking_status'> }
   | { ok: false; reason: BookingFailure };
 
 export type MutateBookingResult =
@@ -85,22 +79,24 @@ export interface BookingStaffDTO {
   avatarUrl: string | null;
 }
 
-export interface BookingPoliciesDTO {
-  depositType: 'none' | 'percent' | 'fixed';
-  depositPercent: number | null;
-  depositAmount: number | null;
-  cancellationWindowHours: number;
-  minLeadTimeMin: number;
-  maxAdvanceDays: number;
+/** Sucursal visible en la booking page (multi-sucursal, solo Studio). */
+export interface BookingLocationDTO {
+  id: string;
+  name: string;
+  address: string | null;
+  phone: string | null;
 }
 
 export interface BookingBundle {
   business: BookingBusinessDTO;
-  policies: BookingPoliciesDTO;
   services: BookingServiceDTO[];
   staff: BookingStaffDTO[];
   /** serviceId → ids de staff habilitado (orden por sortOrder). */
   serviceStaff: Record<string, string[]>;
+  /** Vacío = negocio de una sola sede: no se muestra selector. */
+  locations: BookingLocationDTO[];
+  /** staffMemberId → sucursal donde atiende (null = sede principal). */
+  staffLocations: Record<string, string | null>;
 }
 
 /** Vista de una reserva para la pantalla de gestión (via get_public_booking). */

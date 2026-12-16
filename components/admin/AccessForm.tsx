@@ -24,7 +24,7 @@ export function AccessForm() {
     if (requested) return;
     setRequested(true);
     void requestAdminCode().then((res) => {
-      if (res.ok) setNotice('Te mandamos un código al email.');
+      if (res.ok) setNotice('We emailed you a code.');
       else setError(res.error);
     });
   }, [requested]);
@@ -50,7 +50,7 @@ export function AccessForm() {
     setNotice(null);
     startTransition(async () => {
       const res = await requestAdminCode();
-      if (res.ok) setNotice('Listo, te mandamos otro código.');
+      if (res.ok) setNotice('Done, we sent you another code.');
       else setError(res.error);
     });
   }
@@ -58,7 +58,7 @@ export function AccessForm() {
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
       <label htmlFor="admin-otp" className="sr-only">
-        Código de 6 dígitos
+        6-digit code
       </label>
       <input
         id="admin-otp"
@@ -80,7 +80,7 @@ export function AccessForm() {
       {notice && !error ? <p className="text-small text-ink-secondary">{notice}</p> : null}
 
       <Button type="submit" loading={pending} disabled={code.length !== 6}>
-        Entrar al panel
+        Open the panel
       </Button>
 
       <button
@@ -89,7 +89,7 @@ export function AccessForm() {
         disabled={pending}
         className="text-small text-ink-secondary hover:text-ink font-semibold disabled:opacity-60"
       >
-        Reenviar código
+        Resend code
       </button>
     </form>
   );

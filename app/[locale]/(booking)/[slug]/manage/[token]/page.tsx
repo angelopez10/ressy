@@ -19,9 +19,9 @@ export default async function ManagePage({ params }: Props) {
 
   if (!view) {
     return (
-      <div className="px-6 py-20 text-center">
-        <h1 className="text-ink text-h3">{t('title')}</h1>
-        <p className="text-ink-secondary text-small mt-2">{t('notFound')}</p>
+      <div className="mx-auto w-full max-w-[560px] px-5 py-10 sm:px-6 lg:py-14">
+        <h1 className="text-h2 text-ink text-balance">{t('title')}</h1>
+        <p className="text-ink-secondary mt-4 text-lg">{t('notFound')}</p>
       </div>
     );
   }

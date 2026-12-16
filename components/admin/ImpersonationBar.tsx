@@ -7,7 +7,7 @@
  * dashboard de alguien". Es la única pantalla de Ressy donde eso vale más que
  * el design system.
  *
- * Solo la ve el equipo de Ressy, así que va en español y sin i18n.
+ * Solo la ve el equipo de Ressy, así que va sin i18n.
  */
 
 import { useState, useTransition } from 'react';
@@ -45,11 +45,11 @@ export function ImpersonationBar({
     >
       <Eye className="size-4 shrink-0" aria-hidden="true" />
       <span>
-        Modo soporte · estás viendo <strong>{businessName}</strong> como {adminEmail}
+        Support mode · viewing <strong>{businessName}</strong> as {adminEmail}
       </span>
-      <span className="rounded-full bg-white/20 px-2 py-0.5 text-xs font-bold">SOLO LECTURA</span>
+      <span className="rounded-full bg-white/20 px-2 py-0.5 text-xs font-bold">READ ONLY</span>
       <span className="text-xs font-medium text-white/80">
-        {minutesLeft > 0 ? `expira en ~${minutesLeft} min` : 'expirando'}
+        {minutesLeft > 0 ? `expires in ~${minutesLeft} min` : 'expiring'}
       </span>
       <button
         type="button"
@@ -58,7 +58,7 @@ export function ImpersonationBar({
         className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-bold text-[#C13515] transition-opacity hover:opacity-90 disabled:opacity-60"
       >
         <LogOut className="size-3.5" aria-hidden="true" />
-        {pending ? 'Saliendo…' : 'Salir del modo soporte'}
+        {pending ? 'Leaving…' : 'Leave support mode'}
       </button>
     </div>
   );

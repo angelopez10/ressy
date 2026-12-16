@@ -19,7 +19,7 @@
  */
 
 import type { PostHog } from 'posthog-js';
-import type { AnalyticsEvent, AnalyticsLocale, TrackPayload } from './events';
+import type { AnalyticsEvent, TrackPayload } from './events';
 import type { PlanId } from '@/lib/plans/config';
 import { sanitize } from './sanitize';
 import { hasAnalyticsConsent } from './consent';
@@ -104,7 +104,7 @@ export function track<E extends AnalyticsEvent>(event: E, props?: TrackPayload<E
  */
 export function identifyBusiness(
   userId: string,
-  business: { businessId: string; plan?: PlanId; locale?: AnalyticsLocale },
+  business: { businessId: string; plan?: PlanId },
 ): void {
   try {
     if (!hasAnalyticsConsent()) return;

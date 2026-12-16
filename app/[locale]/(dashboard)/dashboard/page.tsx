@@ -13,14 +13,14 @@ export default async function DashboardHomePage({ params }: Props) {
   setRequestLocale(locale);
 
   const ctx = await getDashboardContext();
-  if (!ctx) redirect(`/${locale}/onboarding`);
+  if (!ctx) redirect('/onboarding');
 
   const data = await getHomeData(ctx);
 
   if (data.isEmpty) {
     return (
       <div className="border-border bg-surface rounded-card flex-1 border">
-        <CalendarEmptyState slug={ctx.business.slug} locale={locale} />
+        <CalendarEmptyState slug={ctx.business.slug} />
       </div>
     );
   }

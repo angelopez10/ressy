@@ -12,10 +12,10 @@ import { Activity, Building2, DollarSign, Home, ScrollText } from 'lucide-react'
 
 const NAV = [
   { href: '/admin', label: 'Overview', icon: Home, exact: true },
-  { href: '/admin/negocios', label: 'Negocios', icon: Building2, exact: false },
-  { href: '/admin/auditoria', label: 'Auditoría', icon: ScrollText, exact: false },
-  { href: '/admin/ingresos', label: 'Ingresos', icon: DollarSign, exact: false },
-  { href: '/admin/metricas', label: 'Métricas', icon: Activity, exact: false },
+  { href: '/admin/businesses', label: 'Businesses', icon: Building2, exact: false },
+  { href: '/admin/audit', label: 'Audit log', icon: ScrollText, exact: false },
+  { href: '/admin/revenue', label: 'Revenue', icon: DollarSign, exact: false },
+  { href: '/admin/metrics', label: 'Metrics', icon: Activity, exact: false },
 ];
 
 export function AdminNav() {

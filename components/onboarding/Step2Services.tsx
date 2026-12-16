@@ -3,8 +3,8 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ServiceDraft } from '@/lib/onboarding/schema';
-import { fromMinorUnits, toMinorUnits } from '@/lib/onboarding/money';
 import { Input } from '@/components/ui/Input';
+import { MoneyInput } from '@/components/ui/MoneyInput';
 import { Field } from './fields';
 
 /**
@@ -67,13 +67,10 @@ export function Step2Services({
                 </Field>
 
                 <Field label={t('price')}>
-                  <Input
-                    type="text"
-                    inputMode="decimal"
-                    value={fromMinorUnits(s.priceAmount, currency)}
-                    onChange={(e) =>
-                      update(i, { priceAmount: toMinorUnits(e.target.value, currency) })
-                    }
+                  <MoneyInput
+                    amount={s.priceAmount}
+                    currency={currency}
+                    onAmountChange={(priceAmount) => update(i, { priceAmount })}
                     aria-label={`${t('price')} (${currency})`}
                   />
                 </Field>

@@ -10,10 +10,34 @@ import { computeReminderSchedule } from '@/lib/notifications/schedule';
 import { trialDaysLeft } from '@/lib/plans/status';
 import { TRIAL_DAYS, TRIAL_NUDGE_DAYS } from '@/lib/plans/config';
 import { trackServer, commonPropsFor } from '@/lib/analytics/server';
-import { getValidAccessToken } from '@/lib/payments/mercadopago/account';
+import { removeBookingFromGoogle, syncBookingToGoogle } from '@/lib/calendar/google/sync';
+import { deliverWebhook, type WebhookEvent } from '@/lib/api/webhooks';
 import { planPriceTable } from '@/lib/admin/pricing';
-import { getUsdPerClp } from '@/lib/admin/env';
 import { inngest } from './client';
+
+/**
+ * Resuelve el negocio de una reserva y entrega el webhook saliente. El payload
+ * lleva ids y horarios — nada de PII del cliente final (CLAUDE.md §9): quien
+ * necesite el dato lo pide por la API con su credencial.
+ */
+async function deliverForBooking(bookingId: string, event: WebhookEvent): Promise<void> {
+  const db = createServiceClient();
+  const { data } = await db
+    .from('bookings')
+    .select('id, business_id, starts_at, ends_at, status, service_id, staff_member_id')
+    .eq('id', bookingId)
+    .maybeSingle();
+  if (!data) return;
+
+  await deliverWebhook(data.business_id, event, {
+    id: data.id,
+    startsAt: data.starts_at,
+    endsAt: data.ends_at,
+    status: data.status,
+    serviceId: data.service_id,
+    staffMemberId: data.staff_member_id,
+  });
+}
 
 /**
  * Confirmación inmediata al crear la reserva: al cliente + aviso al negocio.
@@ -29,6 +53,17 @@ export const sendConfirmation = inngest.createFunction(
     await step.run('business-new-booking', () =>
       dispatchBusinessNotification({ bookingId, type: 'business_new_booking' }),
     );
+    // Espejo en Google Calendar del profesional (best-effort e idempotente: si
+    // el step reintenta, actualiza el evento en vez de duplicarlo).
+    await step.run('google-calendar-sync', async () => {
+      await syncBookingToGoogle(bookingId);
+      return 'ok';
+    });
+    // Webhook saliente al sistema del negocio (Studio). Best-effort.
+    await step.run('webhook-booking-created', async () => {
+      await deliverForBooking(bookingId, 'booking.created');
+      return 'ok';
+    });
   },
 );
 
@@ -89,6 +124,15 @@ export const onRescheduled = inngest.createFunction(
     await step.run('client-rescheduled', () =>
       dispatchClientNotification({ bookingId, type: 'rescheduled' }),
     );
+    // Mueve el evento espejo a la hora nueva.
+    await step.run('google-calendar-sync', async () => {
+      await syncBookingToGoogle(bookingId);
+      return 'ok';
+    });
+    await step.run('webhook-booking-rescheduled', async () => {
+      await deliverForBooking(bookingId, 'booking.rescheduled');
+      return 'ok';
+    });
     // Los recordatorios viejos ya murieron por cancelOn; re-arma con la nueva hora.
     await step.sendEvent('rearm-reminders', { name: 'booking/reminders', data: { bookingId } });
   },
@@ -105,6 +149,15 @@ export const onCancelled = inngest.createFunction(
     await step.run('business-cancellation', () =>
       dispatchBusinessNotification({ bookingId, type: 'business_cancellation' }),
     );
+    // El slot se liberó: el evento espejo no puede seguir ocupando su agenda.
+    await step.run('google-calendar-remove', async () => {
+      await removeBookingFromGoogle(bookingId);
+      return 'ok';
+    });
+    await step.run('webhook-booking-cancelled', async () => {
+      await deliverForBooking(bookingId, 'booking.cancelled');
+      return 'ok';
+    });
   },
 );
 
@@ -213,59 +266,8 @@ export const trialLifecycle = inngest.createFunction(
 );
 
 /**
- * Expira los holds de pago vencidos (anticipos, sesión 10B). Cron frecuente:
- * las reservas en `pending_payment` cuyo `payment_expires_at` ya pasó se marcan
- * `payment_expired` y LIBERAN el slot (la constraint de exclusión deja de
- * bloquearlas). Bulk + idempotente.
- */
-export const expirePaymentHolds = inngest.createFunction(
-  { id: 'expire-payment-holds', triggers: [{ cron: '*/3 * * * *' }] },
-  async ({ step }) => {
-    await step.run('expire', async () => {
-      const db = createServiceClient();
-      const { data } = await db.rpc('expire_pending_payments');
-      return data ?? 0;
-    });
-  },
-);
-
-/**
- * Refresco proactivo de los tokens OAuth de Mercado Pago (sesión 10B). Los
- * access token duran ~180 días; renovamos con margen. `getValidAccessToken`
- * refresca si está por expirar y, si el refresh falla, marca la cuenta en
- * `error` (el dashboard avisa al negocio que reconecte). Cron diario.
- */
-export const refreshMpTokens = inngest.createFunction(
-  { id: 'refresh-mp-tokens', triggers: [{ cron: '0 6 * * *' }] },
-  async ({ step }) => {
-    const businessIds = await step.run('find-connected', async () => {
-      const db = createServiceClient();
-      const { data } = await db
-        .from('mp_oauth_accounts')
-        .select('business_id')
-        .eq('status', 'connected');
-      return (data ?? []).map((r) => r.business_id);
-    });
-
-    for (const businessId of businessIds) {
-      // Cada negocio en su step: un fallo de refresh (ya marca error dentro) no
-      // corta a los demás.
-      await step.run(`refresh-${businessId}`, async () => {
-        const db = createServiceClient();
-        try {
-          await getValidAccessToken(db, businessId);
-          return 'ok';
-        } catch {
-          return 'error'; // getValidAccessToken ya dejó la cuenta en 'error'
-        }
-      });
-    }
-  },
-);
-
-/**
  * Baja a Free las suscripciones canceladas cuyo período pagado ya venció
- * (Mercado Pago, sesión de billing). Hermano de `trialLifecycle`: la RPC
+ * (respaldo del webhook de Paddle). Hermano de `trialLifecycle`: la RPC
  * `subscription_expire_downgrade` RE-VALIDA el estado real al ejecutar (solo
  * toca `cancel_at_period_end` con `current_period_end` pasado) y es idempotente,
  * así que un segundo pase no hace nada. Cron diario.
@@ -301,13 +303,11 @@ export const mrrSnapshot = inngest.createFunction(
 
       const { data: rows } = await db
         .from('subscriptions')
-        .select('business_id, tier, status, is_trial, businesses!inner(currency, suspended_at)');
+        .select('business_id, tier, status, is_trial, businesses!inner(suspended_at)');
 
       const prices = planPriceTable();
-      const usdPerClp = getUsdPerClp();
 
       let usd = 0;
-      let clp = 0;
       let paying = 0;
       let trialing = 0;
       let active = 0;
@@ -317,36 +317,32 @@ export const mrrSnapshot = inngest.createFunction(
         tier: string;
         status: string;
         is_trial: boolean;
-        businesses: { currency: string; suspended_at: string | null };
+        businesses: { suspended_at: string | null };
       }[]) {
         // Las cuentas suspendidas no aportan MRR: su booking page está caída.
         if (row.businesses?.suspended_at) continue;
         active += 1;
         if (row.is_trial) trialing += 1;
 
-        const isClp = (row.businesses?.currency ?? '').toLowerCase() === 'clp';
         const amount =
           row.tier === 'free' || row.is_trial || !['active', 'past_due'].includes(row.status)
             ? 0
-            : ((isClp ? prices[row.tier]?.clp : prices[row.tier]?.usd) ?? 0);
+            : (prices[row.tier] ?? 0);
 
         if (amount > 0) {
           paying += 1;
           byTier[row.tier] = (byTier[row.tier] ?? 0) + 1;
-          if (isClp) clp += amount;
-          else usd += amount;
+          usd += amount;
         }
       }
 
-      // Se guarda en la unidad MENOR (CLAUDE.md §3). CLP no tiene decimales.
+      // Se guarda en la unidad MENOR (CLAUDE.md §3).
       const day = new Date().toISOString().slice(0, 10);
       const { error } = await db.from('mrr_daily_snapshots').upsert(
         {
           day,
           mrr_usd_cents: Math.round(usd * 100),
-          mrr_clp_cents: Math.round(clp),
-          mrr_total_usd_cents: Math.round((usd + clp * usdPerClp) * 100),
-          usd_per_clp: usdPerClp,
+          mrr_total_usd_cents: Math.round(usd * 100),
           active_businesses: active,
           paying_businesses: paying,
           trialing_businesses: trialing,
@@ -374,8 +370,6 @@ export const functions = [
   onCancelled,
   dailySummary,
   trialLifecycle,
-  expirePaymentHolds,
-  refreshMpTokens,
   subscriptionLifecycle,
   mrrSnapshot,
 ];

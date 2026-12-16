@@ -9,14 +9,15 @@ import { Badge } from '@/components/ui/Badge';
 import { useToast } from '@/components/ui/Toast';
 import { cancelSubscription } from '@/lib/dashboard/subscription.actions';
 import { cn } from '@/lib/utils';
-import type { PlanId } from '@/lib/plans/config';
+import { allowsExtraSeats, type BillingCycle, type PlanId } from '@/lib/plans/config';
+import { ExtraSeatsCard } from './ExtraSeatsCard';
 
 /** Métrica de uso serializable (nada de Infinity: ilimitado ⇒ `unlimited: true`). */
 export type UsageDTO = { used: number; limit: number | null; unlimited: boolean };
 
 /** Estado del billing del plan, serializable, calculado en el server. */
 export interface PlanBillingDTO {
-  /** ¿Se puede contratar/cambiar online? (moneda CLP + billing configurado). */
+  /** ¿Se puede contratar/cambiar online? (billing configurado). */
   enabled: boolean;
   /** Baja programada al fin del período. */
   cancelAtPeriodEnd: boolean;
@@ -31,6 +32,8 @@ export interface PlanTabProps {
   staff: UsageDTO;
   whatsapp: UsageDTO;
   billing: PlanBillingDTO;
+  /** Asientos extra comprados + ciclo de cobro (para la card de asientos). */
+  seats: { extra: number; cycle: BillingCycle };
 }
 
 /**
@@ -38,7 +41,7 @@ export interface PlanTabProps {
  * CAMBIO de plan vive en su propia pantalla ("Mejorar plan"), a la que enlaza el
  * botón. Los números vienen ya calculados del server (config + contadores DB).
  */
-export function PlanTab({ tier, trial, bookings, staff, whatsapp, billing }: PlanTabProps) {
+export function PlanTab({ tier, trial, bookings, staff, whatsapp, billing, seats }: PlanTabProps) {
   const t = useTranslations('dashboard.settings.plan');
   const uiLocale = useLocale();
   const { toast } = useToast();
@@ -52,7 +55,8 @@ export function PlanTab({ tier, trial, bookings, staff, whatsapp, billing }: Pla
     : null;
 
   function onCancel() {
-    if (!confirm(t('billing.cancelConfirm', { plan: t(`names.${tier}`), date: periodDate ?? '—' }))) return;
+    if (!confirm(t('billing.cancelConfirm', { plan: t(`names.${tier}`), date: periodDate ?? '—' })))
+      return;
     startCancel(async () => {
       const res = await cancelSubscription();
       if (res.ok) toast(t('billing.cancelled'));
@@ -63,7 +67,8 @@ export function PlanTab({ tier, trial, bookings, staff, whatsapp, billing }: Pla
   // Subtítulo del estado: trial / renueva / se cancela.
   let statusLine: string;
   if (trial.isTrial) statusLine = t('trialStatus', { days: trial.daysLeft });
-  else if (billing.cancelAtPeriodEnd && periodDate) statusLine = t('billing.cancelsOn', { date: periodDate });
+  else if (billing.cancelAtPeriodEnd && periodDate)
+    statusLine = t('billing.cancelsOn', { date: periodDate });
   else if (isPaid && periodDate) statusLine = t('billing.renewsOn', { date: periodDate });
   else statusLine = t('renews');
 
@@ -75,7 +80,9 @@ export function PlanTab({ tier, trial, bookings, staff, whatsapp, billing }: Pla
             <div className="text-ink text-xl font-bold">{t(`names.${tier}`)}</div>
             <div className="text-ink-secondary text-sm">{statusLine}</div>
           </div>
-          <Badge tone={trial.isTrial ? 'warning' : billing.cancelAtPeriodEnd ? 'warning' : 'success'}>
+          <Badge
+            tone={trial.isTrial ? 'warning' : billing.cancelAtPeriodEnd ? 'warning' : 'success'}
+          >
             {trial.isTrial ? t('trialBadge') : t('current')}
           </Badge>
         </div>
@@ -97,6 +104,16 @@ export function PlanTab({ tier, trial, bookings, staff, whatsapp, billing }: Pla
           ) : null}
         </div>
       </Card>
+
+      {/* Asientos extra: solo en planes que los admiten y con billing online. */}
+      {allowsExtraSeats(tier) && billing.enabled && (
+        <ExtraSeatsCard
+          tier={tier}
+          cycle={seats.cycle}
+          initialSeats={seats.extra}
+          staffUsed={staff.used}
+        />
+      )}
     </div>
   );
 }

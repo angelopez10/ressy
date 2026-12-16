@@ -2,6 +2,7 @@
 
 /** Export CSV de reservas — reportes nivel `advanced_csv`, solo Studio (lib/plans/config.ts). */
 
+import { fromMinorUnits } from '@/lib/onboarding/money';
 import { createClient } from '@/lib/db/server';
 import { getWritableDashboardContext } from './context';
 import { rangeToUtc, type ReportRange } from './reports';
@@ -54,7 +55,7 @@ export async function exportBookingsCsv(range: ReportRange): Promise<CsvResult> 
         r.customers?.full_name ?? '',
         r.customers?.email ?? '',
         r.customers?.phone ?? '',
-        r.price_amount,
+        fromMinorUnits(r.price_amount, r.currency),
         r.currency,
       ]
         .map(esc)

@@ -12,19 +12,23 @@ import { track } from '@/lib/analytics';
  * entre onboarding y la primera reserva. Muestra el QR y el link de la booking
  * page para compartir. Aparece cuando el rango visible no tiene reservas.
  */
-export function CalendarEmptyState({ slug, locale }: { slug: string; locale: string }) {
+export function CalendarEmptyState({ slug }: { slug: string }) {
   const t = useTranslations('dashboard.calendar.empty');
   const [url, setUrl] = useState('');
   const [qr, setQr] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    const bookingUrl = `${window.location.origin}/${locale}/${slug}`;
+    const bookingUrl = `${window.location.origin}/${slug}`;
     setUrl(bookingUrl);
-    QRCode.toDataURL(bookingUrl, { width: 200, margin: 1, color: { dark: '#222222', light: '#ffffff' } })
+    QRCode.toDataURL(bookingUrl, {
+      width: 200,
+      margin: 1,
+      color: { dark: '#222222', light: '#ffffff' },
+    })
       .then(setQr)
       .catch(() => setQr(null));
-  }, [slug, locale]);
+  }, [slug]);
 
   async function copy() {
     try {
@@ -48,7 +52,7 @@ export function CalendarEmptyState({ slug, locale }: { slug: string; locale: str
         <h2 className="text-h3 text-ink">{t('title')}</h2>
         <p className="text-ink-secondary mt-2 text-sm">{t('body')}</p>
 
-        <div className="border-border mx-auto my-6 inline-flex rounded-card border p-4">
+        <div className="border-border rounded-card mx-auto my-6 inline-flex border p-4">
           {qr ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={qr} alt="QR" width={140} height={140} className="size-36" />
